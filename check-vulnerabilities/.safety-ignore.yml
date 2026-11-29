@@ -27,3 +27,6 @@ security:
     # 52495:
     #   reason: "Accepted vulnerability"
     #   expires: null
+    52495:
+      reason: "Temporary acceptance due to https://github.com/pyupio/safety/issues/932"
+      expires: null
