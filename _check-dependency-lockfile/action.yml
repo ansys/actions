@@ -1,0 +1,54 @@
+# Copyright (C) 2022 - 2026 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+name: "Check dependency lockfile"
+description: "Warn when dependencies are checked without a supported lockfile"
+
+inputs:
+  working-directory:
+    description: Directory containing the project dependency files.
+    required: true
+    type: string
+  requirements-file:
+    description: Optional path to the requirements file used to install dependencies.
+    required: true
+    type: string
+
+runs:
+  using: "composite"
+  steps:
+    - name: "Warn once about missing dependency lockfile"
+      shell: bash
+      env:
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        REQUIREMENTS_FILE: ${{ inputs.requirements-file }}
+      run: |
+        cd "${WORKING_DIRECTORY}"
+
+        if [[ -f "uv.lock" || -f "poetry.lock" ]]; then
+          exit 0
+        fi
+
+        if [[ -n "${REQUIREMENTS_FILE}" && -f "${REQUIREMENTS_FILE}" ]]; then
+          echo "::warning::Dependencies are being installed from '${REQUIREMENTS_FILE}' without a lockfile. Requirements files may omit transitive dependencies; ensure complete dependency specification or use a supported lockfile (uv.lock or poetry.lock) to ensure deterministic dependency resolution."
+        else
+          echo "::warning::No supported dependency lockfile (uv.lock or poetry.lock) was detected. Use a lockfile for reproducible and complete dependency checks."
+        fi
