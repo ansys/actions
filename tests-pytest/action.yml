@@ -336,6 +336,11 @@ runs:
       run: |
         echo "EXISTS_TESTS_REQUIREMENTS=$(if [ -f requirements/requirements_"${OPTIONAL_DEPENDENCIES_NAME}".txt ]; then echo 'true'; else echo 'false'; fi)" >> "$GITHUB_OUTPUT"
 
+    - uses: $/_check-dependency-lockfile
+      with:
+        working-directory: "."
+        requirements-file: requirements/requirements_${{ steps.resolve-deps.outputs.resolved-optional }}.txt
+
     - name: "Print previous output"
       shell: bash
       env:

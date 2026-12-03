@@ -87,7 +87,7 @@ runs:
 
     - name: "Check pull-request title follows conventional commits style"
       if: ${{ github.event_name == 'pull_request_target' || github.event_name == 'pull_request' }}
-      uses: amannn/action-semantic-pull-request@48f256284bd46cdaab1048c3721360e808335d50 # v6.1.1
+      uses: amannn/action-semantic-pull-request@c5e23b7e584519ee15caa684cf60d056aa9f035f # v6.1.3
       with:
         types: |
           ${{ inputs.use-upper-case == 'true' && 'BUILD' || 'build' }}

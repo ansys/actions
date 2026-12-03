@@ -295,6 +295,11 @@ runs:
       run: |
         echo "EXISTS_REQUIREMENTS=$(if [ -f requirements/requirements_"${EXTRA_TARGETS}".txt ]; then echo 'true'; else echo 'false'; fi)" >> "$GITHUB_OUTPUT"
 
+    - uses: $/_check-dependency-lockfile
+      with:
+        working-directory: "."
+        requirements-file: ${{ inputs.skip-install == 'true' && format('requirements/requirements_{0}.txt', inputs.extra-targets) || '' }}
+
     - uses: $/_logging
       if: ${{ inputs.skip-install == 'true' && steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE == 'true' && steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS == 'true' }}
       with:
