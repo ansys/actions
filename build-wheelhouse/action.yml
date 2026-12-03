@@ -421,6 +421,49 @@ runs:
         SANITIZED_NAME="${LIBRARY_NAME//-/_}"
         echo "sanitized_library_name=${SANITIZED_NAME}" >> "${GITHUB_OUTPUT}"
 
+    - name: "Configure Syft"
+      id: syft
+      shell: bash
+      env:
+        SYFT_VERSION: "1.51.1"
+      run: echo "version=${SYFT_VERSION}" >> "${GITHUB_OUTPUT}"
+
+    # Syft's shell installer requires unzip, which may be absent on Windows runners.
+    - name: "Install Syft on Windows without unzip"
+      if: runner.os == 'Windows'
+      shell: powershell
+      env:
+        SYFT_VERSION: ${{ steps.syft.outputs.version }}
+        SYFT_RELEASE_URL: https://github.com/anchore/syft/releases/download/v${{ steps.syft.outputs.version }}
+      run: |
+        $ErrorActionPreference = "Stop"
+        $ProgressPreference = "SilentlyContinue"
+        switch ($env:RUNNER_ARCH) {
+          "X64" { $arch = "amd64" }
+          "ARM64" { $arch = "arm64" }
+          default { throw "Unsupported Windows runner architecture: $env:RUNNER_ARCH" }
+        }
+        $binDir = Join-Path $HOME ".local\bin"
+        $tmpDir = Join-Path $env:RUNNER_TEMP ("syft-" + [guid]::NewGuid())
+        New-Item -ItemType Directory -Force -Path $binDir, $tmpDir | Out-Null
+        $zipName = "syft_$($env:SYFT_VERSION)_windows_$arch.zip"
+        $zipPath = Join-Path $tmpDir $zipName
+        $sumsPath = Join-Path $tmpDir "checksums.txt"
+        Invoke-WebRequest -UseBasicParsing -Uri "$env:SYFT_RELEASE_URL/$zipName" -OutFile $zipPath
+        Invoke-WebRequest -UseBasicParsing -Uri "$env:SYFT_RELEASE_URL/syft_$($env:SYFT_VERSION)_checksums.txt" -OutFile $sumsPath
+        $line = Get-Content $sumsPath | Where-Object { $_ -like "*$zipName" } | Select-Object -First 1
+        $expected = ($line -split "\s+")[0]
+        $actual = (Get-FileHash -Algorithm SHA256 $zipPath).Hash
+        if (-not $expected -or $expected -ne $actual) {
+          throw "Checksum mismatch for $zipName (expected '$expected', got '$actual')"
+        }
+        Expand-Archive -Path $zipPath -DestinationPath $tmpDir -Force
+        Copy-Item (Join-Path $tmpDir "syft.exe") (Join-Path $binDir "syft.exe") -Force
+        & (Join-Path $binDir "syft.exe") version
+        if ($LASTEXITCODE -ne 0) {
+          throw "Syft failed to run (exit code $LASTEXITCODE)"
+        }
+
     - name: "Create Software Bill of Materials (SBOM) using Syft"
       env:
         SANITIZED_LIBRARY_NAME: ${{ steps.sanitize.outputs.sanitized_library_name }}
@@ -429,11 +472,11 @@ runs:
         WHEELHOUSE_TARGET: ${{ steps.specific-target-requested.outputs.wheelhouse_target }}
         OPERATING_SYSTEM: ${{ inputs.operating-system }}
         PYTHON_VERSION: ${{ inputs.python-version }}
-        SYFT_VERSION: "1.51.1"
+        SYFT_VERSION: ${{ steps.syft.outputs.version }}
         SYFT_GIT_SHA: "91a0032987d91b7411b52f6f5c185c5e7f775495"
       shell: bash
       run: |
-        if ! command -v syft > /dev/null; then
+        if [ "${RUNNER_OS}" != "Windows" ] && [ ! -x ~/.local/bin/syft ]; then
           echo "Syft not found, installation of v${SYFT_VERSION} in progress..."
           mkdir -p ~/.local/bin
           curl -sSfL https://raw.githubusercontent.com/anchore/syft/${SYFT_GIT_SHA}/install.sh | sh -s -- -b ~/.local/bin v${SYFT_VERSION}
