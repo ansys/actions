@@ -28,10 +28,13 @@ jobs:
         repository:
           - name: pymapdl
             library: ansys-mapdl-core
+            bandit-configfile: ''
           - name: pyfluent
             library: ansys-fluent-core
+            bandit-configfile: pyproject.toml
           - name: pymechanical
             library: ansys-mechanical-core
+            bandit-configfile: ''
       fail-fast: false
     steps:
 
@@ -51,5 +54,6 @@ jobs:
           hide-log: false # TEMPORARY: expose detected findings while debugging this workflow
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           python-package-name: ${{ matrix.repository.library }}
+          bandit-configfile: ${{ matrix.repository.bandit-configfile }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
 
