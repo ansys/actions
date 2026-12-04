@@ -14,9 +14,9 @@ fasttransport==0.0.1
 ghapi==2.1.2
 h11==0.16.0 ; sys_platform != 'emscripten'
     # via httpcore2
-httpcore2==2.12.0 ; sys_platform != 'emscripten'
+httpcore2==2.16.2 ; sys_platform != 'emscripten'
     # via httpx2
-httpx2==2.12.0
+httpx2==2.16.2
     # via fasttransport
 httpx2-jsfetch==1.0 ; sys_platform == 'emscripten'
     # via httpx2

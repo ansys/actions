@@ -270,6 +270,12 @@ runs:
         persist-credentials: false
       if: ${{ inputs.checkout == 'true' }}
 
+    - uses: $/_check-dependency-lockfile
+      if: ${{ inputs.skip-install == 'false' }}
+      with:
+        working-directory: "."
+        requirements-file: ""
+
     # ------------------------------------------------------------------------
 
     - uses: $/_logging
