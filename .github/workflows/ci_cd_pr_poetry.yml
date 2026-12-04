@@ -47,6 +47,7 @@ jobs:
           checkout: false
           dev-mode: ${{ github.ref != 'refs/heads/main' }}
           extra-targets: 'all'
+          hide-log: false # TEMPORARY: expose detected findings while debugging this workflow
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           python-package-name: ${{ matrix.repository.library }}
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
