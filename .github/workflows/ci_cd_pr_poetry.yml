@@ -29,8 +29,10 @@ jobs:
         repository:
           - name: pytwin
             library: pytwin
+            extra-targets: ''
           - name: pydpf-composites
             library: ansys-dpf-composites
+            extra-targets: all
       fail-fast: false
     steps:
 
@@ -46,7 +48,7 @@ jobs:
         with:
           checkout: false
           dev-mode: ${{ github.ref != 'refs/heads/main' }}
-          extra-targets: 'all'
+          extra-targets: ${{ matrix.repository.extra-targets }}
           hide-log: false # TEMPORARY: expose detected findings while debugging this workflow
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           python-package-name: ${{ matrix.repository.library }}
