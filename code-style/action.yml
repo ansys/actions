@@ -458,7 +458,7 @@ runs:
         elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
           uv pip install -r ${REQUIREMENTS_FILE}
         else
-          pip install -r ${REQUIREMENTS_FILE}
+          python -m pip install -r ${REQUIREMENTS_FILE}
         fi
 
     - name: "Run pre-commit"
