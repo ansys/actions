@@ -277,37 +277,9 @@ runs:
         message: >
           Set up python to build the documentation.
 
-    # NOTE: Installation of poetry in a separate environment to the project to
-    # avoid situations in which both poetry and the project have shared
-    # dependencies with different version. This can lead to CICD failures. For
-    # more information, see https://github.com/ansys/actions/pull/560
-    - name: "Add pipx/bin directory to Github Path"
+    - name: "Set up poetry"
       if: steps.environment-variables.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: echo "${RUNNER_TEMP}/pipx/bin" >> $GITHUB_PATH  # zizmor: ignore[github-env]
-
-    # NOTE: Poetry uses virtual environments when installing a project. As we
-    # want to control that creation, we store POETRY_VIRTUALENVS_CREATE=false
-    # in the GitHub environment.
-    - name: "Set poetry environment variable(s)"
-      if: steps.environment-variables.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: echo "POETRY_VIRTUALENVS_CREATE=false" >> $GITHUB_ENV # zizmor: ignore[github-env]
-
-    # NOTE: Install pipx in a location that can be used in following CICD jobs
-    # but ensure that poetry is installed in a temporary folder cleaned before
-    # and after each job. This way poetry is kinda "installed at system level"
-    # making it available in the following call and installed in a different
-    # environment from the project.
-    - name: "Install poetry and create a virtual environment"
-      if: steps.environment-variables.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: |
-        python -m pip install pipx
-        python -m pipx install poetry
-      env:
-        PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
-        PIPX_HOME : ${{ runner.temp }}/pipx/home
+      uses: $/_setup-poetry
 
     # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
     # the installation speed "uv pip" offers is what needs to be taken advantage of,
