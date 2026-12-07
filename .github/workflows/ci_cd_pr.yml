@@ -160,7 +160,6 @@ jobs:
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           use-cache: false
-          provision-uv: true
           prune-uv-cache: true
 
       - name: Create virtual environment
@@ -555,7 +554,6 @@ jobs:
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           use-cache: false
-          provision-uv: false
           prune-uv-cache: false
 
       - name: "Install test dependencies"

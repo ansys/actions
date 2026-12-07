@@ -35,12 +35,6 @@ inputs:
     description: 'Whether to use Python/uv cache or not. Requires a pyproject.toml file.'
     required: true
     type: boolean
-  provision-uv:
-    description: |
-      Retained for compatibility. uv is always provisioned internally to install Python
-      from python-build-standalone; this input no longer controls Python setup.
-    required: true
-    type: boolean
   prune-uv-cache:
     description: |
       Whether to prune uv cache or not. This input only has an effect if

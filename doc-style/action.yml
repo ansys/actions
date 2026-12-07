@@ -230,7 +230,6 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: false
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
 
     - uses: $/_logging

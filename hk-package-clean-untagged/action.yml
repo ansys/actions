@@ -64,7 +64,6 @@ runs:
       with:
         python-version: '3.14'
         use-cache: false
-        provision-uv: true
         prune-uv-cache: true
 
     - name: "Install required packages"
