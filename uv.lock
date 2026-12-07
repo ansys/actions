@@ -12,10 +12,6 @@ exclude-newer-span = "P1W"
 
 [options.exclude-newer-package]
 ansys-sphinx-theme = false
-certifi = false
-prek = false
-uv = false
-virtualenv = false
 
 [[package]]
 name = "accessible-pygments"
