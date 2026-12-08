@@ -280,6 +280,8 @@ runs:
     - name: "Set up poetry"
       if: steps.environment-variables.outputs.BUILD_BACKEND == 'poetry'
       uses: $/_setup-poetry
+      with:
+        with-export-plugin: false
 
     # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
     # the installation speed "uv pip" offers is what needs to be taken advantage of,

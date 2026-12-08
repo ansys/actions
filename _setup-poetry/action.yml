@@ -42,13 +42,18 @@ description: |
 inputs:
   with-export-plugin:
     description: 'Whether to also install the ``poetry-plugin-export`` plugin.'
-    required: false
-    default: false
+    required: true
     type: boolean
 
 runs:
   using: "composite"
   steps:
+
+    - name: "Set up uv"
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        version: ">=0.13.4"
+        enable-cache: false
 
     - name: "Install poetry"
       shell: bash
@@ -57,7 +62,6 @@ runs:
         UV_TOOL_DIR: ${{ runner.temp }}/uv-tools/home
         UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-tools/bin
       run: |
-        command -v uv >/dev/null 2>&1 || python -m pip install uv
         EXTRA_ARGS=()
         if [[ "${WITH_EXPORT_PLUGIN}" == 'true' ]]; then
           EXTRA_ARGS+=(--with poetry-plugin-export)
