@@ -91,7 +91,7 @@ runs:
       shell: bash
       env:
         PYTHON_VERSION: ${{ inputs.python-version }}
-        UV_PYTHON_DOWNLOADS_JSON_URL: https://raw.githubusercontent.com/astral-sh/uv/main/crates/uv-python-managed/download-metadata.json
+        UV_PYTHON_DOWNLOADS_JSON_URL: https://raw.githubusercontent.com/astral-sh/uv/9244801782b78e4c4afc5c82a4524aa2101d3298/crates/uv-python-managed/download-metadata.json
       run: |
         set -euo pipefail
 
