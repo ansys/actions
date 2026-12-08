@@ -183,6 +183,14 @@ runs:
           echo "NEEDED_DEPS=$(echo "$DEPENDENCIES")" >> $GITHUB_OUTPUT
         fi
 
+    # Must run before the cache action: it resolves package names/versions against the
+    # local apt index, so an empty or stale index (e.g. self-hosted runners) yields an
+    # empty package list and the action fails with "Packages argument is empty".
+    - name: "Update apt-get"
+      shell: bash
+      run: |
+        sudo apt-get update
+
     - name: "Cache apt packages needed"
       uses: awalsh128/cache-apt-pkgs-action@553a35bb8ebd9fcabcb1c9451aa4c98e1b4ca8a9 # v1.6.3
       if: inputs.skip-dependencies-cache == 'false' && steps.needed-dependencies.outputs.NEEDED_DEPS != ''
@@ -190,10 +198,6 @@ runs:
         packages: ${{ steps.needed-dependencies.outputs.NEEDED_DEPS }}
         version: 1.0
 
-    - name: "Update apt-get"
-      shell: bash
-      run: |
-        sudo apt-get update
 
     - name: "Install system dependencies"
       shell: bash
