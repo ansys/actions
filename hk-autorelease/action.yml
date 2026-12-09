@@ -267,17 +267,28 @@ runs:
         use-cache: false
         prune-uv-cache: true
 
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        uv venv --python "${PYTHON_PATH}" .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+
     - name: "Install required packages"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
       run: |
-        uv pip install --python "${{ steps.setup-python.outputs.python-path }}" --upgrade pip
-        uv pip install --python "${{ steps.setup-python.outputs.python-path }}" --no-deps -r "${GITHUB_ACTION_PATH}/requirements.txt"
+        uv pip install --python "${PYTHON_PATH}" --upgrade pip
+        uv pip install --python "${PYTHON_PATH}" --no-deps -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Run auto release"
       id: autorelease
       shell: bash
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         GH_TOKEN: ${{ inputs.token }}
         RELEASE_TYPE: ${{ inputs.release-type }}
         VERSION_SOURCE: ${{ inputs.version-source }}

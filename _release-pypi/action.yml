@@ -128,10 +128,23 @@ runs:
         use-cache: false
         prune-uv-cache: true
 
-    - name: "Install twine"
+    - name: "Create isolated environment"
+      id: python-venv
       shell: bash
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        uv venv --python "${PYTHON_PATH}" .venv
+        if [[ "${RUNNER_OS}" == 'Windows' ]]; then
+          echo "python-path=${GITHUB_WORKSPACE}/.venv/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
+        else
+          echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: "Install twine"
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
         uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
@@ -198,7 +211,7 @@ runs:
       shell: bash
       if: inputs.dry-run == 'false' && inputs.use-trusted-publisher == 'false'
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         TWINE_USERNAME: ${{ inputs.twine-username }}
         TWINE_PASSWORD: ${{ inputs.twine-token }}
         TWINE_REPOSITORY_URL: ${{ inputs.index-name }}

@@ -208,12 +208,27 @@ runs:
           echo ".python-version file not detected. No action required."
         fi
 
+    - name: "Create isolated build environment"
+      id: build-environment
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        WORKING_DIRECTORY: ${{ inputs.working-directory }}
+      run: |
+        venv_directory="${WORKING_DIRECTORY%/}/.venv"
+        uv venv --python "${PYTHON_PATH}" "${venv_directory}"
+        if [[ "${RUNNER_OS}" == 'Windows' ]]; then
+          echo "python-path=${venv_directory}/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
+        else
+          echo "python-path=${venv_directory}/bin/python" >> "${GITHUB_OUTPUT}"
+        fi
+
     - name: "Install dependencies from uv lockfile"
       if: ${{ inputs.use-uv == 'true' && steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE == 'true' }}
       shell: bash
       env:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         cd ${WORKING_DIRECTORY}
         uv sync --python "${PYTHON_PATH}" --frozen --no-default-groups
@@ -228,7 +243,7 @@ runs:
       env:
         USE_UV: ${{ inputs.use-uv }}
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         if [[ "${USE_UV}" == 'true' ]]; then
           uv pip install --python "${PYTHON_PATH}" "${WORKING_DIRECTORY}"
@@ -243,7 +258,7 @@ runs:
         TAG_REF: ${{ github.ref_name }}
         LIBRARY_NAME: ${{ inputs.library-name }}
         USE_UV_LOCKFILE: ${{ steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE }}
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         if [[ "${USE_UV_LOCKFILE}" == 'true' ]]; then
           LIBRARY_VERSION=$(uv run --python "${PYTHON_PATH}" --no-sync python -c "import importlib.metadata as importlib_metadata; print(importlib_metadata.version('$LIBRARY_NAME'))")
@@ -274,7 +289,7 @@ runs:
         # rolling uv exclude-newer policy (e.g. for security-critical certifi pins).
         # This is a temporary fix to be updated in a week
         UV_EXCLUDE_NEWER: "false"
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         if [[ "${USE_UV}" == 'true' ]]; then
           REQUIREMENTS_FILE="${GITHUB_ACTION_PATH}/requirements-uv.txt"
@@ -293,18 +308,19 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         USE_UV: ${{ inputs.use-uv }}
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        BUILD_PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         if [ "${USE_UV}" == "true" ]; then
           uv build --python "${PYTHON_PATH}" --out-dir dist "${WORKING_DIRECTORY}"
         else
-          "${PYTHON_PATH}" -m build --outdir dist "${WORKING_DIRECTORY}"
+          "${BUILD_PYTHON_PATH}" -m build --outdir dist "${WORKING_DIRECTORY}"
         fi
 
     - name: "Check build health"
       shell: bash
       if: inputs.validate-build == 'true'
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
         "${PYTHON_PATH}" -m twine check dist/*
 

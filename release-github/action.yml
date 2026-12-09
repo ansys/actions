@@ -485,17 +485,26 @@ runs:
         use-cache: ${{ inputs.use-python-cache }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
 
-    - name: "Install tomlkit and pypandoc"
+    - name: "Create isolated environment"
+      id: python-venv
       shell: bash
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        uv venv --python "${PYTHON_PATH}" .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+
+    - name: "Install tomlkit and pypandoc"
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
         uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Filter SBOM or wheelhouse files (if needed)"
       if: inputs.dist-filter != ''
-      shell: ${{ steps.setup-python.outputs.python-path }} {0}
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       env:
         DIST_FILTER: ${{ inputs.dist-filter }}
       run: |
@@ -517,7 +526,7 @@ runs:
 
     - name: "Get the release notes body"
       if: inputs.changelog-release-notes == 'true'
-      shell: ${{ steps.setup-python.outputs.python-path }} {0}
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -536,7 +545,7 @@ runs:
 
     - name: "Get the release notes body from a file"
       if: inputs.release-notes-file != ''
-      shell: ${{ steps.setup-python.outputs.python-path }} {0}
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       env:
         RELEASE_NOTES_FILE: ${{ inputs.release-notes-file }}
       run: |

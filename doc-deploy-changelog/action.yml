@@ -291,6 +291,15 @@ runs:
         use-cache: ${{ inputs.use-python-cache }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
 
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        uv venv --python "${PYTHON_PATH}" .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+
     - name: Save tag version and check if pre-release
       id: save-tag-version
       shell: bash
@@ -312,12 +321,12 @@ runs:
     - name: "Install towncrier, tomlkit, and the project"
       shell: bash
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
       run: |
         "${PYTHON_PATH}" -m pip install -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Get towncrier directory and project name"
-      shell: ${{ steps.setup-python.outputs.python-path }} {0}
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       run: |
         import pathlib
         import os
@@ -392,7 +401,7 @@ runs:
         fi
 
     - name: "Get current date"
-      shell: ${{ steps.setup-python.outputs.python-path }} {0}
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       env:
         FORMAT_DATE: ${{ inputs.format-date }}
       run: |
@@ -417,7 +426,7 @@ runs:
     - name: "Create a new section in the CHANGELOG file and push the changes"
       id: new-section-changelog
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         TAG_VERSION: ${{ steps.save-tag-version.outputs.TAG_VERSION }}
         IS_PRE_RELEASE: ${{ steps.save-tag-version.outputs.IS_PRE_RELEASE }}
         UPDATE_BRANCH: ${{ steps.set-branch-changelog.outputs.UPDATE_BRANCH }}

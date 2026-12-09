@@ -76,10 +76,19 @@ runs:
         use-cache: false
         prune-uv-cache: true
 
-    - name: "Install required packages"
+    - name: "Create isolated environment"
+      id: python-venv
       shell: bash
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        uv venv --python "${PYTHON_PATH}" .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+
+    - name: "Install required packages"
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
         uv pip install --python "${PYTHON_PATH}" --no-deps -r "${GITHUB_ACTION_PATH}/requirements.txt"
@@ -87,7 +96,7 @@ runs:
     - name: "Run package cleanup"
       shell: bash
       env:
-        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         ALLOW_LAST_DAYS: ${{ inputs.allow-last-days }}
         PACKAGE_ORG: ${{ inputs.package-org }}
         PACKAGE_NAME: ${{ inputs.package-name }}
