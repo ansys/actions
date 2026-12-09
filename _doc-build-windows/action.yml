@@ -356,7 +356,7 @@ runs:
       shell: powershell
       run: |
         $bootstrapVenv = Join-Path $env:RUNNER_TEMP "pipx-bootstrap"
-        python -m venv $bootstrapVenv
+        & $env:PYTHON_PATH -m venv $bootstrapVenv
         $pipxPython = Join-Path $bootstrapVenv "Scripts/python.exe"
         & $pipxPython -m pip install pipx
         & $pipxPython -m pipx install poetry
@@ -366,7 +366,7 @@ runs:
 
     - name: "Create a virtual environment"
       shell: powershell
-      run: python -m venv .venv
+      run: '& $env:PYTHON_PATH -m venv .venv'
 
     - name: "Auto-detect uv lockfile"
       id: auto-detect-uv-lockfile

@@ -138,12 +138,12 @@ inputs:
     default: true
     type: boolean
 
-  use-uv:
+  use-uv: # TODO: Remove deprecated input in v13
     description: |
-      Whether to use uv as the default package manager instead of pip. Default value is ``true``.
-    default: true
+      DEPRECATED. This input is ignored because this action always uses uv.
     required: false
-    type: boolean
+    default: ''
+    type: string
 
 runs:
   using: "composite"
@@ -182,6 +182,14 @@ runs:
           of dependencies are used in the actions, the ``towncrier-version`` and
           ``tomlkit-version`` inputs are deprecated and will be removed in v12.
 
+    - uses: $/_logging
+      if: inputs.use-uv != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``use-uv`` input is deprecated, ignored, and will be removed in v13.
+          This action always uses uv.
+
     - name: "Mapping to env vars"
       shell: bash
       id: use-pull-request
@@ -205,6 +213,7 @@ runs:
         token: ${{ inputs.token }} # zizmor: ignore[artipacked] , credentials should be persisted
 
     - name: "Set up Python ${{ inputs.python-version }}"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
@@ -214,14 +223,14 @@ runs:
     - name: "Install towncrier and tomlkit"
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        ${INSTALL_COMMAND} -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Check pull-request title characters"
       env:
         PR_TITLE: ${{ github.event.pull_request.title }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -237,7 +246,7 @@ runs:
       if: ${{ steps.use-pull-request.outputs.USE_PULL_REQUEST_TITLE == 'true' }}
       env:
         PR_TITLE: ${{ github.event.pull_request.title }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -268,7 +277,7 @@ runs:
       env:
         PR_TITLE: ${{ github.event.pull_request.title }}
         PR_BODY: ${{ github.event.pull_request.body }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -301,7 +310,7 @@ runs:
 
     - name: "Set CHANGELOG category based on conventional commit type"
       if: ${{ steps.use-pull-request.outputs.USE_PULL_REQUEST_TITLE == 'true' }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -316,7 +325,7 @@ runs:
 
     - name: "Set PR label environment variable"
       if: ${{ steps.use-pull-request.outputs.USE_PULL_REQUEST_TITLE == 'false' }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       env:
         LABELS: ${{ steps.get-labels.outputs.LABELS }}
       run: |
@@ -350,7 +359,7 @@ runs:
       env:
         PR_TITLE: ${{ github.event.pull_request.title }}
         USE_PULL_REQUEST_TITLE: ${{ steps.use-pull-request.outputs.USE_PULL_REQUEST_TITLE }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -366,7 +375,7 @@ runs:
         clean_pr_title(pr_title, use_pr_title)
 
     - name: "Get towncrier directory and template"
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       env:
         CONFIG_FILE_INPUT: ${{ inputs.config-file }}
       run: |
@@ -408,7 +417,7 @@ runs:
       env:
         REPO_NAME: ${{ github.event.repository.name }}
         USE_DEFAULT_TOWNCRIER_CONFIG: ${{ inputs.use-default-towncrier-config }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -428,7 +437,7 @@ runs:
 
     - name: "Rewrite the template with the default template"
       if: ${{ inputs.use-ansys-default-template }}
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -461,17 +470,19 @@ runs:
     - name: "Create and commit towncrier fragment"
       shell: bash
       env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         BOT_USER: ${{ inputs.bot-user }}
         BOT_EMAIL: ${{ inputs.bot-email }}
         GH_EVENT_NUMBER: ${{ github.event.number }}
       run: |
+        towncrier_script="$("${PYTHON_PATH}" -c 'import sysconfig; print(sysconfig.get_path("scripts"))')/towncrier"
         # Changelog fragment file in the following format
         # For example, 20.added.md
         fragment="${GH_EVENT_NUMBER}.${CHANGELOG_SECTION}.md"
 
         # Create changelog fragment with towncrier
         # Fragment file contains the title of the PR
-        towncrier create --config "${TOWNCRIER_CONFIG_FILE}" -c "${CLEAN_TITLE}" $fragment
+        "${towncrier_script}" create --config "${TOWNCRIER_CONFIG_FILE}" -c "${CLEAN_TITLE}" "$fragment"
 
         # Configure git username & email
         git config user.name "${BOT_USER}"

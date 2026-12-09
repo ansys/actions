@@ -131,19 +131,10 @@ inputs:
     required: false
     type: boolean
 
-  skip-python-setup:
+  skip-python-setup: # TODO: Remove deprecated input in v13
     description: |
-      Whether to skip the Python setup step performed by
-      ``ansys/actions/_setup-python``. If ``true``, the setup step is skipped
-      and the Python version already available in the environment is used.
-      This is useful when a specific Python installation is already on the
-      ``PATH`` and the setup step would override it.
-
-      .. warning::
-
-          When this option is enabled, the ``python-version`` input is ignored.
-          The Python version already available in the environment is used as-is.
-
+      DEPRECATED. This input is ignored because Python setup is always performed
+      to ensure that latest available Python version is used.
     required: false
     default: false
     type: boolean
@@ -158,6 +149,15 @@ runs:
         permissions: "${{ inputs.attest-provenance == 'true' && 'contents: read, id-token: write, attestations: write' || 'contents: read' }}"
         doc-url: "https://actions.docs.ansys.com/version/stable/build-actions/index.html#build-library-action"
 
+    - uses: $/_logging
+      if: inputs.skip-python-setup != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``skip-python-setup`` input is deprecated, ignored, and will be removed in v13.
+          Python setup is always performed by this action to ensure that the latest available
+          Python version is used.
+
     - name: "Install Git and clone project"
       if: ${{ inputs.checkout == 'true' }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -171,19 +171,12 @@ runs:
         requirements-file: ""
 
     - name: "Set up Python ${{ inputs.python-version }}"
-      if: ${{ inputs.skip-python-setup == 'false' }}
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
-
-    - uses: $/_logging
-      if: ${{ inputs.skip-python-setup == 'true' }}
-      with:
-        level: "INFO"
-        message: >
-          Skipping Python setup to use system Python.
 
     # --------------------------------------------------------
     # Install package by leveraging uv lockfile if detected
@@ -220,9 +213,10 @@ runs:
       shell: bash
       env:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
         cd ${WORKING_DIRECTORY}
-        uv sync --frozen --no-managed-python --no-default-groups
+        uv sync --python "${PYTHON_PATH}" --frozen --no-default-groups
 
     # ------------------------------------------------------------------------
     # Install package without leveraging uv lockfile
@@ -232,10 +226,15 @@ runs:
       if: ${{ inputs.use-uv != 'true' || steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE != 'true' }}
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
+        USE_UV: ${{ inputs.use-uv }}
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        ${INSTALL_COMMAND} ${WORKING_DIRECTORY}
+        if [[ "${USE_UV}" == 'true' ]]; then
+          uv pip install --python "${PYTHON_PATH}" "${WORKING_DIRECTORY}"
+        else
+          "${PYTHON_PATH}" -m pip install "${WORKING_DIRECTORY}"
+        fi
 
     - name: "Ensure tag version matches metadata version when triggered by push of tags"
       if: github.event_name == 'push' && contains(github.ref, 'refs/tags')
@@ -244,11 +243,12 @@ runs:
         TAG_REF: ${{ github.ref_name }}
         LIBRARY_NAME: ${{ inputs.library-name }}
         USE_UV_LOCKFILE: ${{ steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
         if [[ "${USE_UV_LOCKFILE}" == 'true' ]]; then
-          LIBRARY_VERSION=$(uv run python -c "import importlib.metadata as importlib_metadata; print(importlib_metadata.version('$LIBRARY_NAME'))")
+          LIBRARY_VERSION=$(uv run --python "${PYTHON_PATH}" --no-sync python -c "import importlib.metadata as importlib_metadata; print(importlib_metadata.version('$LIBRARY_NAME'))")
         else
-          LIBRARY_VERSION=$(python -c "import importlib.metadata as importlib_metadata; print(importlib_metadata.version('$LIBRARY_NAME'))")
+          LIBRARY_VERSION=$("${PYTHON_PATH}" -c "import importlib.metadata as importlib_metadata; print(importlib_metadata.version('$LIBRARY_NAME'))")
         fi
         if [ -z "$LIBRARY_VERSION" ]; then
             echo "Problem getting the library version. Exiting with error."
@@ -269,37 +269,44 @@ runs:
     - name: "Install build and twine"
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
         USE_UV: ${{ inputs.use-uv }}
         # The action's requirements are pinned and shouldn't inherit the caller's
         # rolling uv exclude-newer policy (e.g. for security-critical certifi pins).
         # This is a temporary fix to be updated in a week
         UV_EXCLUDE_NEWER: "false"
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
         if [[ "${USE_UV}" == 'true' ]]; then
           REQUIREMENTS_FILE="${GITHUB_ACTION_PATH}/requirements-uv.txt"
         else
           REQUIREMENTS_FILE="${GITHUB_ACTION_PATH}/requirements-pip.txt"
         fi
-        ${INSTALL_COMMAND} -r ${REQUIREMENTS_FILE}
+        if [[ "${USE_UV}" == 'true' ]]; then
+          uv pip install --python "${PYTHON_PATH}" -r "${REQUIREMENTS_FILE}"
+        else
+          "${PYTHON_PATH}" -m pip install -r "${REQUIREMENTS_FILE}"
+        fi
 
     - name: "Build distribution artifacts"
       shell: bash
       env:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         USE_UV: ${{ inputs.use-uv }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
         if [ "${USE_UV}" == "true" ]; then
-          uv build --out-dir dist "${WORKING_DIRECTORY}"
+          uv build --python "${PYTHON_PATH}" --out-dir dist "${WORKING_DIRECTORY}"
         else
-          python -m build --outdir dist "${WORKING_DIRECTORY}"
+          "${PYTHON_PATH}" -m build --outdir dist "${WORKING_DIRECTORY}"
         fi
 
     - name: "Check build health"
       shell: bash
       if: inputs.validate-build == 'true'
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m twine check dist/*
+        "${PYTHON_PATH}" -m twine check dist/*
 
     - name: "Upload distribution artifacts to GitHub artifacts"
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

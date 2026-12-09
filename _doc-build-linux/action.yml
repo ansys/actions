@@ -303,7 +303,7 @@ runs:
       if: steps.environment-variables.outputs.BUILD_BACKEND == 'poetry'
       shell: bash
       run: |
-        python -m venv "${RUNNER_TEMP}/pipx-bootstrap"
+        "${PYTHON_PATH}" -m venv "${RUNNER_TEMP}/pipx-bootstrap"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           PIPX_PYTHON="${RUNNER_TEMP}/pipx-bootstrap/Scripts/python.exe"
         else
@@ -322,7 +322,7 @@ runs:
     - name: "Create a virtual environment"
       shell: bash
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Auto-detect uv lockfile"
       id: auto-detect-uv-lockfile

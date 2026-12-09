@@ -156,6 +156,7 @@ jobs:
           persist-credentials: false
 
       - name: "Set up Python"
+        id: setup-python
         uses: $/_setup-python
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
@@ -163,7 +164,9 @@ jobs:
           prune-uv-cache: true
 
       - name: Create virtual environment
-        run: uv venv .venv
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        run: uv venv --python "${PYTHON_PATH}" .venv
 
       - name: Install dependencies
         run: |
@@ -555,6 +558,7 @@ jobs:
           persist-credentials: false
 
       - name: "Set up Python"
+        id: setup-python
         uses: $/_setup-python
         with:
           python-version: ${{ matrix.python-version }}
@@ -562,11 +566,10 @@ jobs:
           prune-uv-cache: false
 
       - name: "Verify selected Python version"
+        shell: ${{ steps.setup-python.outputs.python-path }} {0}
         env:
           EXPECTED_VERSION: ${{ matrix.python-version }}
-        shell: bash
         run: |
-          python - <<'PY'
           import os
           import sys
 
@@ -575,7 +578,6 @@ jobs:
           if actual != expected:
               raise SystemExit(f"Expected Python {expected}, got {sys.version_info}.")
           print(f"Verified Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
-          PY
 
   python-utilites-test:
     name: "Run all python utilities tests"
@@ -586,16 +588,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: $/_setup-python
+      - name: "Set up Python"
+        id: setup-python
+        uses: $/_setup-python
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           use-cache: false
           prune-uv-cache: false
 
       - name: "Install test dependencies"
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          python -m pip install pytest packaging tomlkit
+          "${PYTHON_PATH}" -m pip install pytest packaging tomlkit
 
       - name: "Run all python utilities and action script tests"
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          pytest -vv python-utils hk-autorelease
+          "${PYTHON_PATH}" -m pytest -vv python-utils hk-autorelease

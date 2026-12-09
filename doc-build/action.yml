@@ -222,19 +222,10 @@ inputs:
     required: false
     type: string
 
-  skip-python-setup:
+  skip-python-setup: # TODO: Remove deprecated input in v13
     description: |
-      Whether to skip the Python setup step performed by
-      ``ansys/actions/_setup-python``. If ``true``, the setup step is skipped
-      and the Python version already available in the environment is used.
-      This is useful when a specific Python installation is already on the
-      ``PATH`` and the setup step would override it.
-
-      .. warning::
-
-          When this option is enabled, the ``python-version`` input is ignored.
-          The Python version already available in the environment is used as-is.
-
+      DEPRECATED. This input is ignored because Python setup is always performed
+      to ensure that latest available Python version is used.
     required: false
     default: false
     type: boolean
@@ -265,6 +256,15 @@ runs:
         permissions: "contents: read"
         doc-url: "https://actions.docs.ansys.com/version/stable/doc-actions/index.html#doc-build-action"
 
+    - uses: $/_logging
+      if: inputs.skip-python-setup != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``skip-python-setup`` input is deprecated, ignored, and will be removed in v13.
+          Python setup is always performed by this action to ensure that the latest available
+          Python version is used.
+
     - name: "Require PDF documentation for tag builds"
       if: ${{ github.ref_type == 'tag' && inputs.build-pdf == 'false' }}
       uses: $/_logging
@@ -293,19 +293,12 @@ runs:
       if: ${{ inputs.checkout == 'true' }}
 
     - name: "Set up Python ${{ inputs.python-version }}"
-      if: ${{ inputs.skip-python-setup == 'false' }}
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
-
-    - uses: $/_logging
-      if: ${{ inputs.skip-python-setup == 'true' }}
-      with:
-        level: "INFO"
-        message: >
-          Skipping Python setup to use system Python.
 
     # ------------------------------------------------------------------------
 
@@ -337,6 +330,8 @@ runs:
     - name: Documentation build (Linux)
       if: ${{ runner.os == 'Linux' }}
       uses: $/_doc-build-linux
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       with:
         sphinxopts: ${{ inputs.sphinxopts }}
         dependencies: ${{ inputs.dependencies }}
@@ -367,6 +362,8 @@ runs:
     - name: Documentation build (Windows)
       if: ${{ runner.os == 'Windows' }}
       uses: $/_doc-build-windows
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       with:
         sphinxopts: ${{ inputs.sphinxopts }}
         dependencies: ${{ inputs.dependencies }}

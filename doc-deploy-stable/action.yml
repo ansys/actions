@@ -177,12 +177,12 @@ inputs:
     default: true
     type: boolean
 
-  use-uv:
+  use-uv: # TODO: Remove deprecated input in v13
     description: |
-      Whether to use uv as the default package manager instead of pip. Default value is ``true``.
+      DEPRECATED. This input is ignored because this action always uses uv.
     required: false
-    default: true
-    type: boolean
+    default: ''
+    type: string
 
   ref:
     description: |
@@ -206,6 +206,14 @@ runs:
         permissions: "contents: write"
         token: ${{ inputs.token }}
         doc-url: "https://actions.docs.ansys.com/version/stable/doc-actions/index.html#doc-deploy-stable-action"
+
+    - uses: $/_logging
+      if: inputs.use-uv != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``use-uv`` input is deprecated, ignored, and will be removed in v13.
+          This action always uses uv.
 
     - uses: $/_logging
       with:
@@ -245,6 +253,7 @@ runs:
           'release/<MAJOR>.<MINOR>'.
 
     - name: "Set up Python ${{ inputs.python-version }}"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
@@ -254,10 +263,10 @@ runs:
     - name: "Install packaging"
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
-        ${INSTALL_COMMAND} -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Ensure that the desired branch exists"
       shell: bash
@@ -298,7 +307,7 @@ runs:
     # ------------------------------------------------------------------------
 
     - name: "Determine the version number"
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       id: version-number
       env:
         REF_NAME: ${{ github.ref_name }}
@@ -388,7 +397,7 @@ runs:
 
     - name: "Write the versions.json file"
       id: versions-json-file
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       env:
         CNAME: ${{ inputs.cname }}
         RENDER_LAST: ${{ inputs.render-last }}

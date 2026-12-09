@@ -284,6 +284,7 @@ runs:
         fetch-depth: 0 # zizmor: ignore[artipacked] , credentials must be persisted in this case
 
     - name: "Set up Python ${{ inputs.python-version }}"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
@@ -310,11 +311,13 @@ runs:
 
     - name: "Install towncrier, tomlkit, and the project"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m pip install -r ${GITHUB_ACTION_PATH}/requirements.txt
+        "${PYTHON_PATH}" -m pip install -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Get towncrier directory and project name"
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       run: |
         import pathlib
         import os
@@ -389,7 +392,7 @@ runs:
         fi
 
     - name: "Get current date"
-      shell: python
+      shell: ${{ steps.setup-python.outputs.python-path }} {0}
       env:
         FORMAT_DATE: ${{ inputs.format-date }}
       run: |
@@ -414,6 +417,7 @@ runs:
     - name: "Create a new section in the CHANGELOG file and push the changes"
       id: new-section-changelog
       env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         TAG_VERSION: ${{ steps.save-tag-version.outputs.TAG_VERSION }}
         IS_PRE_RELEASE: ${{ steps.save-tag-version.outputs.IS_PRE_RELEASE }}
         UPDATE_BRANCH: ${{ steps.set-branch-changelog.outputs.UPDATE_BRANCH }}
@@ -423,6 +427,7 @@ runs:
         USE_UPPER_CASE: ${{ inputs.use-upper-case }}
       shell: bash
       run: | # zizmor: ignore[template-injection]
+        towncrier_script="$("${PYTHON_PATH}" -c 'import sysconfig; print(sysconfig.get_path("scripts"))')/towncrier"
         # Get number of .md files in ${{ env.TOWNCRIER_DIR }}
         count=$(find "${TOWNCRIER_DIR}" -type f -name "*.md" | wc -l)
 
@@ -439,10 +444,10 @@ runs:
           # Update changelog with the tag version
           if [[ "${IS_PRE_RELEASE}" == "true" ]]; then
             echo "Creating CHANGELOG section for pre-release version ${TAG_VERSION}"
-            buildcmd=$(towncrier build --keep --name ${TOWNCRIER_NAME} --version ${TAG_VERSION} --date "${CURRENT_DATE}" >> builderr.txt 2>&1 || true)
+            buildcmd=$("${towncrier_script}" build --keep --name ${TOWNCRIER_NAME} --version ${TAG_VERSION} --date "${CURRENT_DATE}" >> builderr.txt 2>&1 || true)
           else
             echo "Creating CHANGELOG section for version ${TAG_VERSION}"
-            buildcmd=$(towncrier build --yes --name ${TOWNCRIER_NAME} --version ${TAG_VERSION} --date "${CURRENT_DATE}" >> builderr.txt 2>&1 || true)
+            buildcmd=$("${towncrier_script}" build --yes --name ${TOWNCRIER_NAME} --version ${TAG_VERSION} --date "${CURRENT_DATE}" >> builderr.txt 2>&1 || true)
           fi
 
           cat builderr.txt

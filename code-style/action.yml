@@ -321,6 +321,7 @@ runs:
           Set up python to check code style.
 
     - name: "Set up Python"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
@@ -352,8 +353,10 @@ runs:
     - name: "Install poetry and create a virtual environment"
       if: steps.github-environment-variables.outputs.BUILD_BACKEND == 'poetry'
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv "${RUNNER_TEMP}/pipx-bootstrap"
+        "${PYTHON_PATH}" -m venv "${RUNNER_TEMP}/pipx-bootstrap"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           PIPX_PYTHON="${RUNNER_TEMP}/pipx-bootstrap/Scripts/python.exe"
         else
@@ -371,8 +374,10 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command

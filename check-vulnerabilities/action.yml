@@ -345,6 +345,7 @@ runs:
           Set up python to check vulnerabilities.
 
     - name: "Set up Python ${{ inputs.python-version }}"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
@@ -376,8 +377,10 @@ runs:
     - name: "Install poetry and create a virtual environment"
       if: steps.github-environment-variables.outputs.BUILD_BACKEND == 'poetry'
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv "${RUNNER_TEMP}/pipx-bootstrap"
+        "${PYTHON_PATH}" -m venv "${RUNNER_TEMP}/pipx-bootstrap"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           PIPX_PYTHON="${RUNNER_TEMP}/pipx-bootstrap/Scripts/python.exe"
         else
@@ -396,9 +399,11 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
-        python -m venv .venv_bandit_safety
+        "${PYTHON_PATH}" -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv_bandit_safety
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command
@@ -650,8 +655,10 @@ runs:
       id: detect-uv-audit-malware-check
       if: ${{ inputs.use-uv-audit == 'true' }}
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python ${GITHUB_ACTION_PATH}/../python-utils/detect_uv_audit_malware_check.py
+        "${PYTHON_PATH}" "${GITHUB_ACTION_PATH}/../python-utils/detect_uv_audit_malware_check.py"
 
     - uses: $/_logging
       if: ${{ inputs.use-uv-audit == 'true' && steps.detect-uv-audit-malware-check.outputs.HAS_AUDIT_MALWARE_CHECK == 'false' }}
