@@ -566,10 +566,12 @@ jobs:
           prune-uv-cache: false
 
       - name: "Verify selected Python version"
-        shell: ${{ steps.setup-python.outputs.python-path }} {0}
+        shell: bash
         env:
           EXPECTED_VERSION: ${{ matrix.python-version }}
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
+          "${PYTHON_PATH}" - <<'PY'
           import os
           import sys
 
@@ -578,6 +580,7 @@ jobs:
           if actual != expected:
               raise SystemExit(f"Expected Python {expected}, got {sys.version_info}.")
           print(f"Verified Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
+          PY
 
   python-utilites-test:
     name: "Run all python utilities tests"
