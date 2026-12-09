@@ -266,6 +266,8 @@ runs:
       shell: bash
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
+        PIPX_HOME : ${{ runner.temp }}/pipx/home
       run: |
         "${PYTHON_PATH}" -m venv "${RUNNER_TEMP}/pipx-bootstrap"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
@@ -276,9 +278,6 @@ runs:
         "${PIPX_PYTHON}" -m pip install pipx
         "${PIPX_PYTHON}" -m pipx install poetry
         "${PIPX_PYTHON}" -m pipx inject poetry poetry-plugin-export
-      env:
-        PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
-        PIPX_HOME : ${{ runner.temp }}/pipx/home
 
     # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
     # the installation speed "uv pip" offers is what needs to be taken advantage of,
