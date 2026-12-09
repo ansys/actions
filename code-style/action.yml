@@ -225,7 +225,7 @@ runs:
       run: |
         if [[ "${REF_TYPE}" == 'tag' ]]; then
           echo "::notice::Tag ref detected. Skipping commit of the fixes."
-          echo "COMMIT=false" >> ${GITHUB_OUTPUT}
+          echo "COMMIT=false" >> "${GITHUB_OUTPUT}"
           exit 0
         elif [[ -n "${HEAD_REPO}" ]] && [[ "${HEAD_REPO}" != "${REPOSITORY}" ]]; then
           echo "::warning::Pull request comes from a fork (${HEAD_REPO}). Skipping commit of the fixes."
