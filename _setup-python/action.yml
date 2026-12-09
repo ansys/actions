@@ -95,10 +95,11 @@ runs:
       run: |
         set -euo pipefail
 
-        uv python install --preview-features python-install-default --default "${PYTHON_VERSION}"
-        # `uv python install` leaves an existing minor-version install unchanged; upgrade it to the latest patch.
-        if [[ "${PYTHON_VERSION}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+        # Install the latest patch for the specified minor version.
+        if uv python find --managed-python --no-project "${PYTHON_VERSION}" >/dev/null 2>&1; then
           uv python upgrade "${PYTHON_VERSION}"
+        else
+          uv python install --preview-features python-install-default --default "${PYTHON_VERSION}"
         fi
         echo "$(uv python dir --bin)" >> "${GITHUB_PATH}"
 
