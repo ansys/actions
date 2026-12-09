@@ -37,9 +37,9 @@ jobs:
           # Exit if there are no changes to commit
           if git diff --quiet --exit-code; then
             echo "No updates to tooling detected."
-            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "updated=false" >> "${GITHUB_OUTPUT}"
           else
-            echo "updated=true" >> "$GITHUB_OUTPUT"
+            echo "updated=true" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: Create PR with the dependency update

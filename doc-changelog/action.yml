@@ -190,9 +190,9 @@ runs:
         USE_PULL_REQUEST_TITLE: ${{ inputs.use-pull-request-title }}
       run: |
         if [ -n "$USE_CONVENTIONAL_COMMITS" ]; then
-          echo "USE_PULL_REQUEST_TITLE=${USE_CONVENTIONAL_COMMITS}" >> "$GITHUB_OUTPUT"
+          echo "USE_PULL_REQUEST_TITLE=${USE_CONVENTIONAL_COMMITS}" >> "${GITHUB_OUTPUT}"
         else
-          echo "USE_PULL_REQUEST_TITLE=${USE_PULL_REQUEST_TITLE}" >> "$GITHUB_OUTPUT"
+          echo "USE_PULL_REQUEST_TITLE=${USE_PULL_REQUEST_TITLE}" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Install Git and clone project"

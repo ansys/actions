@@ -293,15 +293,15 @@ runs:
       run: |
         if [[ -n ${ACTIVATE_VENV} ]]; then
           ${ACTIVATE_VENV}
-          echo "ACTIVATE_VENV=${ACTIVATE_VENV}" >> "$GITHUB_OUTPUT"
-          echo "PYTHON_VENV=$(which python)" >> "$GITHUB_OUTPUT"
+          echo "ACTIVATE_VENV=${ACTIVATE_VENV}" >> "${GITHUB_OUTPUT}"
+          echo "PYTHON_VENV=$(which python)" >> "${GITHUB_OUTPUT}"
         else
           if [[ ${RUNNER_OS} == 'Windows' ]]; then
-            echo "ACTIVATE_VENV=source .venv/scripts/activate" >> "$GITHUB_OUTPUT"
-            echo "PYTHON_VENV=.venv/Scripts/python.exe" >> "$GITHUB_OUTPUT"
+            echo "ACTIVATE_VENV=source .venv/scripts/activate" >> "${GITHUB_OUTPUT}"
+            echo "PYTHON_VENV=.venv/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
           else
-            echo "ACTIVATE_VENV=source .venv/bin/activate" >> "$GITHUB_OUTPUT"
-            echo "PYTHON_VENV=.venv/bin/python" >> "$GITHUB_OUTPUT"
+            echo "ACTIVATE_VENV=source .venv/bin/activate" >> "${GITHUB_OUTPUT}"
+            echo "PYTHON_VENV=.venv/bin/python" >> "${GITHUB_OUTPUT}"
           fi
         fi
 
@@ -333,9 +333,9 @@ runs:
       run: |
         python -m venv .venv-pip-licenses
         if [[ ${RUNNER_OS} == 'Windows' ]]; then
-          echo "ACTIVATE_VENV_PIP_LICENSES=source .venv-pip-licenses/scripts/activate" >> "$GITHUB_OUTPUT"
+          echo "ACTIVATE_VENV_PIP_LICENSES=source .venv-pip-licenses/scripts/activate" >> "${GITHUB_OUTPUT}"
         else
-          echo "ACTIVATE_VENV_PIP_LICENSES=source .venv-pip-licenses/bin/activate" >> "$GITHUB_OUTPUT"
+          echo "ACTIVATE_VENV_PIP_LICENSES=source .venv-pip-licenses/bin/activate" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Update pip in project virtual environment"

@@ -74,7 +74,7 @@ runs:
         fi
 
         # save this value for use in later steps
-        echo "SEMANTIC_VERSION=$semantic_input" >> "$GITHUB_OUTPUT"
+        echo "SEMANTIC_VERSION=$semantic_input" >> "${GITHUB_OUTPUT}"
 
     - name: Semantic version from tag
       shell: bash
@@ -92,7 +92,7 @@ runs:
           echo "MAJOR_VERSION=$MAJOR_VERSION"
           echo "MINOR_VERSION=$MINOR_VERSION"
           echo "PATCH_VERSION=$PATCH_VERSION"
-        } >> "$GITHUB_OUTPUT"
+        } >> "${GITHUB_OUTPUT}"
 
     - name: Update SemVer tag
       shell: bash

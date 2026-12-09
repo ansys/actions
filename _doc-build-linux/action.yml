@@ -178,9 +178,9 @@ runs:
       shell: bash
       run: |
         if [[ "$REQUIRES_XVFB" == 'true' ]]; then
-          echo "NEEDED_DEPS=$DEPENDENCIES xvfb" >> "$GITHUB_OUTPUT"
+          echo "NEEDED_DEPS=$DEPENDENCIES xvfb" >> "${GITHUB_OUTPUT}"
         else
-          echo "NEEDED_DEPS=$DEPENDENCIES" >> "$GITHUB_OUTPUT"
+          echo "NEEDED_DEPS=$DEPENDENCIES" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Cache apt packages needed"
@@ -253,14 +253,14 @@ runs:
         USE_UV: ${{ inputs.use-uv }}
       run: |
         if [[ -f "pyproject.toml" ]] && grep -q 'build-backend = "poetry\.core\.masonry\.api"' "pyproject.toml"; then
-          echo "BUILD_BACKEND=poetry" >> "$GITHUB_OUTPUT"
-          echo "SPHINX_BUILD_MAKE=poetry run -- make" >> "$GITHUB_OUTPUT"
+          echo "BUILD_BACKEND=poetry" >> "${GITHUB_OUTPUT}"
+          echo "SPHINX_BUILD_MAKE=poetry run -- make" >> "${GITHUB_OUTPUT}"
         elif [[ "$USE_UV" == 'true' ]]; then
-          echo "BUILD_BACKEND=uv" >> "$GITHUB_OUTPUT"
-          echo "SPHINX_BUILD_MAKE=uv run --no-sync -- make" >> "$GITHUB_OUTPUT"
+          echo "BUILD_BACKEND=uv" >> "${GITHUB_OUTPUT}"
+          echo "SPHINX_BUILD_MAKE=uv run --no-sync -- make" >> "${GITHUB_OUTPUT}"
         else
-          echo "BUILD_BACKEND=pip" >> "$GITHUB_OUTPUT"
-          echo "SPHINX_BUILD_MAKE=make" >> "$GITHUB_OUTPUT"
+          echo "BUILD_BACKEND=pip" >> "${GITHUB_OUTPUT}"
+          echo "SPHINX_BUILD_MAKE=make" >> "${GITHUB_OUTPUT}"
         fi
 
     - uses: $/_logging
@@ -356,7 +356,7 @@ runs:
       env:
         REQUIREMENTS_FILE: ${{ inputs.requirements-file }}
       run: |
-        echo "EXISTS_DOC_REQUIREMENTS=$(if [ -f "${REQUIREMENTS_FILE}" ]; then echo 'true'; else echo 'false'; fi)" >> "$GITHUB_OUTPUT"
+        echo "EXISTS_DOC_REQUIREMENTS=$(if [ -f "${REQUIREMENTS_FILE}" ]; then echo 'true'; else echo 'false'; fi)" >> "${GITHUB_OUTPUT}"
 
     - uses: $/_check-dependency-lockfile
       with:

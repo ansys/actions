@@ -294,9 +294,9 @@ runs:
       shell: bash
       run: |
         if [[ ${RUNNER_OS} == 'Windows' ]]; then
-          echo "ACTIVATE_VENV=source .venv/scripts/activate" >> "$GITHUB_OUTPUT"
+          echo "ACTIVATE_VENV=source .venv/scripts/activate" >> "${GITHUB_OUTPUT}"
         else
-          echo "ACTIVATE_VENV=source .venv/bin/activate" >> "$GITHUB_OUTPUT"
+          echo "ACTIVATE_VENV=source .venv/bin/activate" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Update pip"

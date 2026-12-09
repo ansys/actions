@@ -120,9 +120,9 @@ runs:
       run: |
         if [ -f zizmor.yml ]; then
           echo "Custom zizmor.yml file detected. Ignoring 'trust-ansys-actions' option."
-          echo "CUSTOM_ZIZMOR=true" >> "$GITHUB_OUTPUT"
+          echo "CUSTOM_ZIZMOR=true" >> "${GITHUB_OUTPUT}"
         else
-          echo "CUSTOM_ZIZMOR=false" >> "$GITHUB_OUTPUT"
+          echo "CUSTOM_ZIZMOR=false" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Write zizmor config file"

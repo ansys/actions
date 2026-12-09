@@ -175,7 +175,7 @@ runs:
         else
           REPO_NAME="${REPOSITORY}"
         fi
-        echo "repository=${REPO_NAME}" >> "$GITHUB_OUTPUT"
+        echo "repository=${REPO_NAME}" >> "${GITHUB_OUTPUT}"
 
     - name: "Check if triggered by the bot"
       id: bot-check
@@ -186,9 +186,9 @@ runs:
       run: |
         if [ "${USER_TRIGGERING}" = "${BOT_USERNAME}" ]; then
           echo "Triggered by bot (${BOT_USERNAME}). Skipping action."
-          echo "is-bot-triggered=true" >> "$GITHUB_OUTPUT"
+          echo "is-bot-triggered=true" >> "${GITHUB_OUTPUT}"
         else
-          echo "is-bot-triggered=false" >> "$GITHUB_OUTPUT"
+          echo "is-bot-triggered=false" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Check team membership"
@@ -211,7 +211,7 @@ runs:
 
         if [ $API_EXIT -ne 0 ]; then
           echo "::error::Error fetching team membership: ${MEMBERSHIP}"
-          echo "continue=false" >> "$GITHUB_OUTPUT"
+          echo "continue=false" >> "${GITHUB_OUTPUT}"
           exit 0
         fi
 
@@ -220,10 +220,10 @@ runs:
 
         if [ "${STATE}" = "active" ] && { [ "${ROLE}" = "member" ] || [ "${ROLE}" = "maintainer" ]; }; then
           echo "User ${USER_TRIGGERING} is a ${ROLE} of team ${TEAM_SLUG}"
-          echo "continue=true" >> "$GITHUB_OUTPUT"
+          echo "continue=true" >> "${GITHUB_OUTPUT}"
         else
           echo "::warning::User ${USER_TRIGGERING} is not an active member of team ${TEAM_SLUG}"
-          echo "continue=false" >> "$GITHUB_OUTPUT"
+          echo "continue=false" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Delete previous reactions"
@@ -334,7 +334,7 @@ runs:
         # Check if PR is already in the main repository (not cross-repo)
         if [ "${IS_CROSS_REPO}" = "false" ]; then
           echo "::warning::The PR is already in the main repository. No migration needed. Exiting..."
-          echo "skip=true" >> "$GITHUB_OUTPUT"
+          echo "skip=true" >> "${GITHUB_OUTPUT}"
 
           # React with confused emoji
           gh api -X POST \
@@ -368,7 +368,7 @@ runs:
           echo "pr-body<<GHEOF"
           echo "${BODY}"
           echo "GHEOF"
-        } >> "$GITHUB_OUTPUT"
+        } >> "${GITHUB_OUTPUT}"
 
         echo "PR Head: ${HEAD_REPO_FULL}/${HEAD_REF}"
         echo "PR Base: ${ORGANIZATION}/${REPOSITORY}/${BASE_REF}"
@@ -488,7 +488,7 @@ runs:
 
         if [ -n "${EXISTING_PR}" ]; then
           echo "PR already exists for branch ${PR_BASE}: #${EXISTING_PR}. Skipping creation."
-          echo "new-pr-number=${EXISTING_PR}" >> "$GITHUB_OUTPUT"
+          echo "new-pr-number=${EXISTING_PR}" >> "${GITHUB_OUTPUT}"
           exit 0
         fi
 
@@ -526,7 +526,7 @@ runs:
         # Extract new PR number from URL
         NEW_PR_NUM=$(echo "${NEW_PR_URL}" | grep -oP '\d+$')
         echo "New PR created: #${NEW_PR_NUM} (${NEW_PR_URL})"
-        echo "new-pr-number=${NEW_PR_NUM}" >> "$GITHUB_OUTPUT"
+        echo "new-pr-number=${NEW_PR_NUM}" >> "${GITHUB_OUTPUT}"
 
         # Assign PR to triggering user and original author
         echo "Assigning PR to: ${USER_TRIGGERING} and ${PR_AUTHOR}"
@@ -601,14 +601,14 @@ runs:
         NEW_PR_NUMBER: ${{ steps.create-pr.outputs.new-pr-number }}
       run: |
         if [ "${CONTINUE}" == "true" ] && [ "${SKIP}" != "true" ] && [ -n "${NEW_PR_NUMBER}" ]; then
-          echo "migration-successful=true" >> "$GITHUB_OUTPUT"
-          echo "skip-migration=false" >> "$GITHUB_OUTPUT"
+          echo "migration-successful=true" >> "${GITHUB_OUTPUT}"
+          echo "skip-migration=false" >> "${GITHUB_OUTPUT}"
         elif [ "${CONTINUE}" == "false" ] || [ "${SKIP}" == "true" ]; then
-          echo "migration-successful=false" >> "$GITHUB_OUTPUT"
-          echo "skip-migration=true" >> "$GITHUB_OUTPUT"
+          echo "migration-successful=false" >> "${GITHUB_OUTPUT}"
+          echo "skip-migration=true" >> "${GITHUB_OUTPUT}"
         else
-          echo "migration-successful=false" >> "$GITHUB_OUTPUT"
-          echo "skip-migration=false" >> "$GITHUB_OUTPUT"
+          echo "migration-successful=false" >> "${GITHUB_OUTPUT}"
+          echo "skip-migration=false" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Log completion"
