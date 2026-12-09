@@ -297,7 +297,7 @@ runs:
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        uv venv --python "${PYTHON_PATH}" .venv
+        uv venv --seed --python "${PYTHON_PATH}" .venv
         echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
 
     - name: Save tag version and check if pre-release

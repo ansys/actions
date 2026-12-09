@@ -216,7 +216,7 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: |
         venv_directory="${WORKING_DIRECTORY%/}/.venv"
-        uv venv --python "${PYTHON_PATH}" "${venv_directory}"
+        "${PYTHON_PATH}" -m venv "${venv_directory}"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           echo "python-path=${venv_directory}/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
         else
