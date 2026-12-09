@@ -24,16 +24,14 @@ name: "Set up poetry"
 description: |
   Install poetry in an isolated environment and make it available on the PATH.
 
-  Poetry is installed with ``uv tool install`` in a temporary folder cleaned
-  before and after each job. This way poetry is kinda "installed at system
-  level", making it available in the following steps while living in a
-  different environment from the project. This avoids situations in which
-  both poetry and the project have shared dependencies with different
-  versions, see https://github.com/ansys/actions/pull/560
-
-  uv is used instead of pipx because pipx>=1.19.3 refuses to work under
-  group/world-writable directories, which is the case on some self-hosted
-  runners.
+  Poetry is installed with ``uv tool install`` in a temporary folder under
+  ``runner.temp``. The GitHub Actions runner clears this directory at the
+  beginning and end of each job, provided it has permission to remove its
+  contents. This way poetry is kinda "installed at system level", making it
+  available in the following steps while living in a different environment
+  from the project. This avoids situations in which both poetry and the
+  project have shared dependencies with different versions, see
+  https://github.com/ansys/actions/pull/560
 
   Poetry uses virtual environments when installing a project. As the calling
   actions control that creation, ``POETRY_VIRTUALENVS_CREATE=false`` is
