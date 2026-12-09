@@ -215,7 +215,8 @@ runs:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: |
-        venv_directory="${WORKING_DIRECTORY%/}/.venv"
+        working_directory="$(cd "${WORKING_DIRECTORY}" && pwd)"
+        venv_directory="${working_directory}/.venv"
         "${PYTHON_PATH}" -m venv "${venv_directory}"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           echo "python-path=${venv_directory}/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
