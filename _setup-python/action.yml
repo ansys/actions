@@ -101,9 +101,12 @@ runs:
         else
           uv python install --preview-features python-install-default --default "${PYTHON_VERSION}"
         fi
+        python_path="$(uv python find --managed-python --no-project "${PYTHON_VERSION}")"
+        # Add the interpreter-specific bin directory so scripts installed by pip
+        # (for example pytest) are available in later workflow steps.
+        echo "$(dirname "${python_path}")" >> "${GITHUB_PATH}"
         echo "$(uv python dir --bin)" >> "${GITHUB_PATH}"
 
-        python_path="$(uv python find --managed-python --no-project "${PYTHON_VERSION}")"
         uv pip install --break-system-packages --python "${python_path}" --no-cache "pip>=26.2.2"
 
         "${python_path}" --version
