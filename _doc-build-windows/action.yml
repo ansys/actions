@@ -355,8 +355,11 @@ runs:
       if: steps.determine-environment-variables.outputs.BUILD_BACKEND == 'poetry'
       shell: powershell
       run: |
-        python -m pip install pipx
-        python -m pipx install poetry
+        $bootstrapVenv = Join-Path $env:RUNNER_TEMP "pipx-bootstrap"
+        python -m venv $bootstrapVenv
+        $pipxPython = Join-Path $bootstrapVenv "Scripts/python.exe"
+        & $pipxPython -m pip install pipx
+        & $pipxPython -m pipx install poetry
       env:
         PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
         PIPX_HOME : ${{ runner.temp }}/pipx/home
