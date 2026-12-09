@@ -134,7 +134,7 @@ runs:
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        uv venv --python "${PYTHON_PATH}" .venv
+        "${PYTHON_PATH}" -m venv .venv
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           echo "python-path=${GITHUB_WORKSPACE}/.venv/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
         else

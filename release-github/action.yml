@@ -491,7 +491,7 @@ runs:
       env:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        uv venv --python "${PYTHON_PATH}" .venv
+        "${PYTHON_PATH}" -m venv .venv
         echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
 
     - name: "Install tomlkit and pypandoc"
