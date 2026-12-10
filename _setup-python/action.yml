@@ -35,6 +35,11 @@ inputs:
     description: 'Whether to use Python/uv cache or not. Requires a pyproject.toml file.'
     required: true
     type: boolean
+  provision-uv: # TODO: Remove deprecated input in v13
+    description: |
+      DEPRECATED. This input is ignored because uv is required to install and manage Python.
+    required: false
+    type: boolean
   prune-uv-cache:
     description: |
       Whether to prune uv cache or not. This input only has an effect if
@@ -87,6 +92,14 @@ runs:
         message: >
           Python version ${{ inputs.python-version }} is no longer supported. Please use a
           version greater than 3.9.
+
+    - uses: $/_logging
+      if: inputs.provision-uv != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``provision-uv`` input is deprecated and ignored. uv is always set up by this
+          action to install and manage Python. The input will be removed in v13.
 
     - uses: $/_logging
       if: steps.python-version-support.outputs.python_version_is_exact == 'true'
