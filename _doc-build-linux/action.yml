@@ -183,9 +183,9 @@ runs:
           echo "NEEDED_DEPS=$(echo "$DEPENDENCIES")" >> $GITHUB_OUTPUT
         fi
 
-    # Must run before the cache action: it resolves package names/versions against the
-    # local apt index, so an empty or stale index (e.g. self-hosted runners) yields an
-    # empty package list and the action fails with "Packages argument is empty".
+    # The cache action resolves package names and versions against the local apt
+    # index. Refresh it first because self-hosted runners may have an empty or
+    # stale index, which otherwise causes "Packages argument is empty"
     - name: "Update apt-get"
       shell: bash
       run: |
