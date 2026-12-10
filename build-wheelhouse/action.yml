@@ -433,16 +433,30 @@ runs:
         SYFT_GIT_SHA: "91a0032987d91b7411b52f6f5c185c5e7f775495"
       shell: bash
       run: |
-        if ! command -v syft > /dev/null; then
+        SYFT_BIN="$(command -v syft || true)"
+        if [[ -z "${SYFT_BIN}" ]]; then
           echo "Syft not found, installation of v${SYFT_VERSION} in progress..."
-          mkdir -p ~/.local/bin
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/${SYFT_GIT_SHA}/install.sh | sh -s -- -b ~/.local/bin v${SYFT_VERSION}
+          SYFT_INSTALL_DIR="${HOME}/.local/bin"
+          mkdir -p "${SYFT_INSTALL_DIR}"
+
+          if [[ "${RUNNER_OS}" == "Windows" ]] && ! command -v unzip > /dev/null; then
+            # Syft's install script unpacks Windows releases with 'unzip', which Git for Windows
+            # no longer ships (git-for-windows/git#6585). Route it to the Windows built-in
+            # bsdtar, which can extract zip archives (Git Bash's GNU tar cannot).
+            UNZIP_SHIM_DIR="$(mktemp -d)"
+            printf '#!/bin/sh\nfor archive; do :; done\nexec "%s" -xf "$archive"\n' \
+              "$(cygpath "${SYSTEMROOT}")/System32/tar.exe" > "${UNZIP_SHIM_DIR}/unzip"
+            chmod +x "${UNZIP_SHIM_DIR}/unzip"
+            export PATH="${UNZIP_SHIM_DIR}:${PATH}"
+          fi
+          curl -sSfL https://raw.githubusercontent.com/anchore/syft/${SYFT_GIT_SHA}/install.sh | sh -s -- -b "${SYFT_INSTALL_DIR}" v${SYFT_VERSION}
+          SYFT_BIN="${SYFT_INSTALL_DIR}/syft"
         else
-          echo "Syft installation found"
+          echo "Syft installation found at ${SYFT_BIN}"
         fi
 
         echo "Creating SBOM file..."
-        ~/.local/bin/syft .venv --source-name "${LIBRARY_NAME}" --source-version "${LIBRARY_VERSION}" -o spdx > sbom.spdx
+        "${SYFT_BIN}" .venv --source-name "${LIBRARY_NAME}" --source-version "${LIBRARY_VERSION}" -o spdx > sbom.spdx
 
         echo "Renaming SBOM file..."
         mv sbom.spdx "${SANITIZED_LIBRARY_NAME}-v${LIBRARY_VERSION}-${WHEELHOUSE_TARGET}-${OPERATING_SYSTEM}-${PYTHON_VERSION}-sbom.spdx"
