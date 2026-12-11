@@ -1,0 +1,87 @@
+# Copyright (C) 2022 - 2026 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
+# SPDX-License-Identifier: MIT
+#
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+
+name: "Set up poetry"
+description: |
+  Install poetry in an isolated environment and make it available on the PATH.
+
+  Poetry is installed with ``uv tool install`` in a temporary folder under
+  ``runner.temp``. The GitHub Actions runner clears this directory at the
+  beginning and end of each job, provided it has permission to remove its
+  contents. This way poetry is kinda "installed at system level", making it
+  available in the following steps while living in a different environment
+  from the project. This avoids situations in which both poetry and the
+  project have shared dependencies with different versions, see
+  https://github.com/ansys/actions/pull/560
+
+  Poetry uses virtual environments when installing a project. As the calling
+  actions control that creation, ``POETRY_VIRTUALENVS_CREATE=false`` is
+  stored in the GitHub environment.
+
+inputs:
+  with-export-plugin:
+    description: 'Whether to also install the ``poetry-plugin-export`` plugin.'
+    required: true
+    type: boolean
+
+runs:
+  using: "composite"
+  steps:
+
+    - name: "Check if uv is available"
+      id: check-uv
+      shell: bash
+      run: |
+        if command -v uv >/dev/null 2>&1; then
+          echo "UV_AVAILABLE=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "UV_AVAILABLE=false" >> "${GITHUB_OUTPUT}"
+        fi
+
+    - name: "Set up uv"
+      if: steps.check-uv.outputs.UV_AVAILABLE == 'false'
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      with:
+        version: ">=0.13.13"
+        enable-cache: false
+
+    - name: "Install poetry"
+      shell: bash
+      env:
+        WITH_EXPORT_PLUGIN: ${{ inputs.with-export-plugin }}
+        UV_TOOL_DIR: ${{ runner.temp }}/uv-tools/home
+        UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-tools/bin
+      run: |
+        EXTRA_ARGS=()
+        if [[ "${WITH_EXPORT_PLUGIN}" == 'true' ]]; then
+          EXTRA_ARGS+=(--with poetry-plugin-export)
+        fi
+        uv tool install --python "$(python -c 'import sys; print(sys.executable)')" poetry "${EXTRA_ARGS[@]}"
+
+    - name: "Expose poetry and configure its environment"
+      shell: bash
+      env:
+        UV_TOOL_BIN_DIR: ${{ runner.temp }}/uv-tools/bin
+      # The added path is a fixed location under runner.temp, not derived from any untrusted input.
+      run: | # zizmor: ignore[github-env]
+        echo "${UV_TOOL_BIN_DIR}" >> "${GITHUB_PATH}"
+        echo "POETRY_VIRTUALENVS_CREATE=false" >> "${GITHUB_ENV}"
