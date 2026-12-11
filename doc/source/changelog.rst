@@ -9,6 +9,22 @@ This document contains the release notes for the Ansys Actions project.
 
 .. towncrier release notes start
 
+`11.2.2 <https://github.com/ansys/actions/releases/tag/v11.2.2>`_ - December 11, 2026
+=====================================================================================
+
+.. tab-set::
+
+
+  .. tab-item:: Fixed
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Ensure unzip is available in Windows runners
+          - `#1691 <https://github.com/ansys/actions/pull/1691>`_
+
+
 `11.2.1 <https://github.com/ansys/actions/releases/tag/v11.2.1>`_ - November 24, 2026
 =====================================================================================
 
