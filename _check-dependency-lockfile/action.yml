@@ -41,7 +41,7 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         REQUIREMENTS_FILE: ${{ inputs.requirements-file }}
       run: |
-        cd "${WORKING_DIRECTORY}"
+        cd "${WORKING_DIRECTORY}" || exit 1
 
         if [[ -f "uv.lock" || -f "poetry.lock" ]]; then
           exit 0
