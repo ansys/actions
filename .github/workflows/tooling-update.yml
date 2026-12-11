@@ -4,7 +4,8 @@ name: Semestrial or manual tooling update PR
 
 on:
   schedule:
-    - cron: '0 2 1 1,7 *'
+    - cron: '0 2 1 1,7 *' # semestrial (every tool except uv)
+    - cron: '0 6 1 * *'   # monthly (uv only)
   workflow_dispatch:
 
 permissions: {}
@@ -14,12 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  open-draft-pr:
+  semestrial-tool-update:
     name: Open tooling update PR
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 2 1 1,7 *'
     runs-on: ubuntu-latest
-    permissions:
-      contents: write # Needed to create PR for tooling updates
-      pull-requests: write # Needed to create PR for tooling updates
     steps:
       - name: Checkout repository # zizmor: ignore[artipacked] git credentials need to be persisted on this job
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -81,4 +80,166 @@ jobs:
             --head "$BRANCH_NAME" \
             --title "$PR_TITLE" \
             --label "dependencies,ci" \
+            --body "$PR_BODY"
+
+  monthly-uv-metadata-hash-update:
+    name: Update uv Python metadata for new releases
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '0 6 1 * *'
+    runs-on: ubuntu-latest
+    env:
+      PYTHON_BUILD_STANDALONE_RELEASE: '20261110'
+    steps:
+      - name: Checkout repository # zizmor: ignore[artipacked] git credentials need to be persisted on this job
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+
+      - name: Check for updated Python metadata
+        id: update
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          # Select the newest stable release that has existed for at least 14 days.
+          release_data="$(
+            gh api 'repos/astral-sh/python-build-standalone/releases?per_page=100' \
+              --jq '
+                [
+                  .[]
+                  | select(.draft == false and .prerelease == false and .published_at != null)
+                  | select((.published_at | fromdateiso8601) <= (now - 1209600))
+                ]
+                | sort_by(.published_at | fromdateiso8601)
+                | last
+                | .tag_name // empty
+              '
+          )"
+          if [[ -z "${release_data}" ]]; then
+            echo "::error::No stable python-build-standalone release has completed the 14-day cooldown. Something is wrong."
+            exit 1
+          fi
+          latest_release="${release_data}"
+
+          if [[ "${latest_release}" == "${PYTHON_BUILD_STANDALONE_RELEASE}" ]]; then
+            echo "No new python-build-standalone release."
+            exit 0
+          fi
+
+          # Find the uv commit currently pinned by this action.
+          current_uv_ref="$(
+            sed -nE 's#.*raw.githubusercontent.com/astral-sh/uv/([0-9a-f]{40})/crates/uv-python-managed/download-metadata\.json.*#\1#p' \
+              _setup-python/action.yml
+          )"
+          if [[ -z "${current_uv_ref}" ]]; then
+            echo "::error::Could not find the pinned uv metadata commit in _setup-python/action.yml."
+            exit 1
+          fi
+
+          # Compare the current metadata with the latest uv version.
+          metadata_path="crates/uv-python-managed/download-metadata.json"
+          current_metadata_sha="$(
+            gh api "repos/astral-sh/uv/contents/${metadata_path}?ref=${current_uv_ref}" --jq '.sha'
+          )"
+          latest_uv_ref="$(
+            gh api repos/astral-sh/uv/commits \
+              --method GET \
+              -f "path=${metadata_path}" \
+              -F per_page=1 \
+              --jq '.[0].sha'
+          )"
+          latest_metadata_sha="$(
+            gh api "repos/astral-sh/uv/contents/${metadata_path}?ref=${latest_uv_ref}" --jq '.sha'
+          )"
+
+          if [[ "${current_metadata_sha}" == "${latest_metadata_sha}" ]]; then
+            echo "Skipping update: uv Python metadata has not changed."
+            exit 0
+          fi
+
+          # Update the pinned uv reference and record the synced release.
+          LATEST_RELEASE="${latest_release}" UV_REF="${latest_uv_ref}" python - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          action_file = Path("_setup-python/action.yml")
+          pattern = re.compile(
+              r"(https://raw\.githubusercontent\.com/astral-sh/uv/)"
+              r"[0-9a-f]{40}"
+              r"(/crates/uv-python-managed/download-metadata\.json)"
+          )
+          updated, replacements = pattern.subn(
+              lambda match: f"{match.group(1)}{os.environ['UV_REF']}{match.group(2)}",
+              action_file.read_text(encoding="utf-8"),
+          )
+          if replacements != 1:
+              raise SystemExit(f"Expected one metadata URL, found {replacements}.")
+          action_file.write_text(updated, encoding="utf-8")
+          workflow_file = Path(".github/workflows/tooling-update.yml")
+          workflow_text = workflow_file.read_text(encoding="utf-8")
+          updated_workflow, release_replacements = re.subn(
+              r"(?m)^(      PYTHON_BUILD_STANDALONE_RELEASE: ).*$",
+              lambda match: f"{match.group(1)}{json.dumps(os.environ['LATEST_RELEASE'])}",
+              workflow_text,
+          )
+          if release_replacements != 1:
+              raise SystemExit(
+                  f"Expected one Python release value, found {release_replacements}."
+              )
+          workflow_file.write_text(updated_workflow, encoding="utf-8")
+          PY
+
+          # Pass the release details to the PR step.
+          echo "updated=true" >> "${GITHUB_OUTPUT}"
+          echo "release=${latest_release}" >> "${GITHUB_OUTPUT}"
+          echo "uv_ref=${latest_uv_ref}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create update pull request
+        if: steps.update.outputs.updated == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          BOT_USER: ${{ secrets.PYANSYS_CI_BOT_USERNAME }}
+          BOT_EMAIL: ${{ secrets.PYANSYS_CI_BOT_EMAIL }}
+          RELEASE: ${{ steps.update.outputs.release }}
+          UV_REF: ${{ steps.update.outputs.uv_ref }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          branch_suffix="$(printf '%s' "${RELEASE}" | tr -c '[:alnum:].-' '-')"
+          PR_TITLE="chore: update uv Python metadata for ${RELEASE}"
+          BRANCH_NAME="chore/update-uv-python-metadata-${branch_suffix}"
+
+          REMOTE_BRANCH=$(git ls-remote --heads origin "refs/heads/${BRANCH_NAME}")
+          if [[ -n "$REMOTE_BRANCH" ]]; then
+            echo "Branch ${BRANCH_NAME} already exists. Skipping duplicate creation."
+            exit 0
+          fi
+
+          git config user.name "${BOT_USER}"
+          git config user.email "${BOT_EMAIL}"
+          git checkout -b "$BRANCH_NAME"
+          git add _setup-python/action.yml .github/workflows/tooling-update.yml
+          git commit -m "$PR_TITLE"
+          git push --set-upstream origin "$BRANCH_NAME"
+
+          # Open a draft PR describing the pinned release and uv revision.
+          PR_BODY=$(cat <<EOF
+          ## Description
+
+          Updates the pinned uv Python metadata to `${UV_REF}` after the
+          `${RELEASE}` python-build-standalone release. The workflow records the
+          synced release in its configuration to avoid duplicate updates.
+          EOF
+          )
+
+          gh pr create \
+            --base main \
+            --head "$BRANCH_NAME" \
+            --title "$PR_TITLE" \
+            --draft \
             --body "$PR_BODY"

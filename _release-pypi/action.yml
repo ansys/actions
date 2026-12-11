@@ -96,12 +96,6 @@ inputs:
     required: true
     type: boolean
 
-  use-uv:
-    description: |
-      Whether to use uv as the default package manager instead of pip.
-    required: true
-    type: boolean
-
 runs:
   using: "composite"
   steps:
@@ -127,20 +121,33 @@ runs:
         echo "::notice::We recommend using trusted publishers to securely publish packages on PyPI. You should consider moving to this approach."
 
     - name: "Set up Python"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: false
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: true
+
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        "${PYTHON_PATH}" -m venv .venv
+        if [[ "${RUNNER_OS}" == 'Windows' ]]; then
+          echo "python-path=${GITHUB_WORKSPACE}/.venv/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
+        else
+          echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
+        fi
 
     - name: "Install twine"
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
-        ${INSTALL_COMMAND} -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Download the library artifacts from build-library step"
       uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -203,11 +210,12 @@ runs:
     - name: "Upload artifacts to PyPi"
       shell: bash
       if: inputs.dry-run == 'false' && inputs.use-trusted-publisher == 'false'
-      run: |
-        python -m twine upload --verbose ${LIBRARY_NAME}-artifacts/*.whl
-        python -m twine upload --verbose ${LIBRARY_NAME}-artifacts/*.tar.gz
       env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         TWINE_USERNAME: ${{ inputs.twine-username }}
         TWINE_PASSWORD: ${{ inputs.twine-token }}
         TWINE_REPOSITORY_URL: ${{ inputs.index-name }}
         LIBRARY_NAME: ${{ inputs.library-name }}
+      run: |
+        "${PYTHON_PATH}" -m twine upload --verbose "${LIBRARY_NAME}"-artifacts/*.whl
+        "${PYTHON_PATH}" -m twine upload --verbose "${LIBRARY_NAME}"-artifacts/*.tar.gz

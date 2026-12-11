@@ -159,19 +159,10 @@ inputs:
     required: false
     type: boolean
 
-  skip-python-setup:
+  skip-python-setup: # TODO: Remove deprecated input in v13
     description: |
-      Whether to skip the Python setup step performed by
-      ``ansys/actions/_setup-python``. If ``true``, the setup step is skipped
-      and the Python version already available in the environment is used.
-      This is useful when a specific Python installation is already on the
-      ``PATH`` and the setup step would override it.
-
-      .. warning::
-
-          When this option is enabled, the ``python-version`` input is ignored.
-          The Python version already available in the environment is used as-is.
-
+      DEPRECATED. This input is ignored because Python setup is always performed
+      to ensure that latest available Python version is used.
     required: false
     default: false
     type: boolean
@@ -195,6 +186,15 @@ runs:
         permissions: "${{ inputs.attest-provenance == 'true' && 'contents: read, id-token: write, attestations: write' || 'contents: read' }}"
         doc-url: "https://actions.docs.ansys.com/version/stable/build-actions/index.html#build-wheelhouse-action"
 
+    - uses: $/_logging
+      if: inputs.skip-python-setup != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``skip-python-setup`` input is deprecated, ignored, and will be removed in v13.
+          Python setup is always performed by this action to ensure that the latest available
+          Python version is used.
+
     - name: "Install Git and clone project"
       if: ${{ inputs.checkout == 'true' }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,20 +208,12 @@ runs:
         requirements-file: ""
 
     - name: "Set up Python ${{ inputs.python-version }}"
-      if: ${{ inputs.skip-python-setup == 'false' }}
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
-
-    - uses: $/_logging
-      if: ${{ inputs.skip-python-setup == 'true' }}
-      with:
-        level: "INFO"
-        message: >
-          Skipping Python setup to use system Python.
 
     - name: "Identify the build system"
       id: build-system
@@ -272,13 +264,20 @@ runs:
     - name: "Install poetry and create a virtual environment"
       if: steps.build-system.outputs.BUILD_BACKEND == 'poetry'
       shell: bash
-      run: |
-        python -m pip install pipx
-        python -m pipx install poetry
-        python -m pipx inject poetry poetry-plugin-export
       env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
         PIPX_HOME : ${{ runner.temp }}/pipx/home
+      run: |
+        "${PYTHON_PATH}" -m venv "${RUNNER_TEMP}/pipx-bootstrap"
+        if [[ "${RUNNER_OS}" == 'Windows' ]]; then
+          PIPX_PYTHON="${RUNNER_TEMP}/pipx-bootstrap/Scripts/python.exe"
+        else
+          PIPX_PYTHON="${RUNNER_TEMP}/pipx-bootstrap/bin/python"
+        fi
+        "${PIPX_PYTHON}" -m pip install pipx
+        "${PIPX_PYTHON}" -m pipx install poetry
+        "${PIPX_PYTHON}" -m pipx inject poetry poetry-plugin-export
 
     # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
     # the installation speed "uv pip" offers is what needs to be taken advantage of,
@@ -286,8 +285,10 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command

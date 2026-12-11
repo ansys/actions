@@ -25,21 +25,25 @@ description: "Set up Python and enables cache"
 
 inputs:
   python-version:
-    description: 'Desired Python version'
+    description: |
+      Desired Python version. Use ``3.Y`` (for example, ``3.12``) to install the
+      latest available patch release in that minor series, or ``3.Y.Z`` (for
+      example, ``3.12.4``) to request an exact patch release.
     required: true
     type: string
   use-cache:
     description: 'Whether to use Python/uv cache or not. Requires a pyproject.toml file.'
     required: true
     type: boolean
-  provision-uv:
-    description: 'Whether to provision uv alongside Python'
-    required: true
+  provision-uv: # TODO: Remove deprecated input in v13
+    description: |
+      DEPRECATED. This input is ignored because uv is required to install and manage Python.
+    required: false
     type: boolean
   prune-uv-cache:
     description: |
       Whether to prune uv cache or not. This input only has an effect if
-      ``provision-uv`` is set to ``true``. If ``true``, the cache is pruned. If ``false``,
+      ``use-cache`` is set to ``true``. If ``true``, the cache is pruned. If ``false``,
       the cache is not pruned. By default it is set to ``true``.
 
       .. note::
@@ -49,6 +53,11 @@ inputs:
 
     required: true
     type: boolean
+
+outputs:
+  python-path:
+    description: Absolute path to the Python interpreter installed and selected by this action.
+    value: ${{ steps.install-python.outputs.python-path }}
 
 runs:
   using: "composite"
@@ -70,6 +79,11 @@ runs:
         else
           echo "python_version_supported=true" >> ${GITHUB_OUTPUT}
         fi
+        if [[ "${python_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+          echo "python_version_is_exact=true" >> "${GITHUB_OUTPUT}"
+        else
+          echo "python_version_is_exact=false" >> "${GITHUB_OUTPUT}"
+        fi
 
     - uses: $/_logging
       if: steps.python-version-support.outputs.python_version_supported == 'false'
@@ -79,35 +93,51 @@ runs:
           Python version ${{ inputs.python-version }} is no longer supported. Please use a
           version greater than 3.9.
 
-    # NOTE: When a workflow is triggered without using the cache, it can lead to a failure
-    # in the Post Run action saying that the cache folder doesn't exist on disk.
-    # This is related to our use of uv to install packages, see https://github.com/ansys/actions/pull/811
-    - name: "Set up Python using cache"
-      if: ${{ inputs.use-cache == 'true' && inputs.provision-uv == 'false'}}
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+    - uses: $/_logging
+      if: inputs.provision-uv != ''
       with:
-        python-version: ${{ inputs.python-version }}
-        cache: 'pip'
-        cache-dependency-path: 'pyproject.toml'
+        level: "WARNING"
+        message: >
+          The ``provision-uv`` input is deprecated and ignored. uv is always set up by this
+          action to install and manage Python. The input will be removed in v13.
 
-    - name: "Set up Python without using cache"
-      if: ${{ inputs.use-cache == 'false' || (inputs.use-cache == 'true' && inputs.provision-uv == 'true') }}
-      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+    - uses: $/_logging
+      if: steps.python-version-support.outputs.python_version_is_exact == 'true'
       with:
-        python-version: ${{ inputs.python-version }}
-
-    # Bootstrap from the PSF-published wheel and hash: an index-based upgrade
-    # would still rely on the old pip's compromised CA bundle.
-    - name: "Bootstrap pip with a safe certificate bundle"
-      shell: bash
-      run: |
-        python -m pip --disable-pip-version-check install --no-cache-dir --force-reinstall "pip @ https://files.pythonhosted.org/packages/3f/06/3e4420302363fbb71be3c7f35ce042f54bfca330e3e66b3a2e3c4cca579f/pip-26.2.2-py3-none-any.whl#sha256=fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70"
+        level: "WARNING"
+        message: >
+          Python version ${{ inputs.python-version }} is an exact patch pin and will not be
+          automatically updated to the latest patch in its minor series. Use a minor version
+          (for example, 3.12) to select the latest available patch.
 
     - name: "Set up uv"
-      if: ${{ inputs.provision-uv == 'true' }}
       uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         version: ">=0.13.4"
         enable-cache: ${{ inputs.use-cache }}
         prune-cache: ${{ inputs.prune-uv-cache }}
+        cache-python: ${{ inputs.use-cache }}
         cache-local-path: ${{ runner.temp }}/.uv-cache
+
+    - name: "Set up Python ${{ inputs.python-version }} from python-build-standalone"
+      id: install-python
+      shell: bash
+      env:
+        PYTHON_VERSION: ${{ inputs.python-version }}
+        UV_PYTHON_DOWNLOADS_JSON_URL: https://raw.githubusercontent.com/astral-sh/uv/f45ea9bd5335a60832c10cfb359b8e58bc358810/crates/uv-python-managed/download-metadata.json
+      run: |
+        set -euo pipefail
+
+        # Only minor requests can be upgraded; exact patch requests stay pinned.
+        if [[ "${PYTHON_VERSION}" =~ ^[0-9]+\.[0-9]+$ ]] \
+          && uv python find --managed-python --no-project "${PYTHON_VERSION}" >/dev/null 2>&1; then
+          uv python upgrade "${PYTHON_VERSION}"
+        else
+          uv python install --preview-features python-install-default --default "${PYTHON_VERSION}"
+        fi
+        python_path="$(uv python find --managed-python --no-project "${PYTHON_VERSION}")"
+
+        uv pip install --break-system-packages --python "${python_path}" --no-cache "pip>=26.2.2"
+
+        "${python_path}" --version
+        echo "python-path=${python_path}" >> "${GITHUB_OUTPUT}"
