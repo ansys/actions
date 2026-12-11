@@ -431,7 +431,14 @@ runs:
         if ! command -v syft > /dev/null; then
           echo "Syft not found, installation of v${SYFT_VERSION} in progress..."
           mkdir -p ~/.local/bin
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/${SYFT_GIT_SHA}/install.sh | sh -s -- -b ~/.local/bin v${SYFT_VERSION}
+          if command -v unzip > /dev/null || [[ "${RUNNER_OS}" != "Windows" ]]; then
+            curl -sSfL https://raw.githubusercontent.com/anchore/syft/${SYFT_GIT_SHA}/install.sh | sh -s -- -b ~/.local/bin v${SYFT_VERSION}
+          else
+            # unzip is intermittently missing on Windows runners, extract with Python instead
+            SYFT_ARCHIVE="$(mktemp -d)/syft.zip"
+            curl -sSfL -o "${SYFT_ARCHIVE}" "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_windows_amd64.zip"
+            python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract('syft.exe', sys.argv[2])" "${SYFT_ARCHIVE}" ~/.local/bin
+          fi
         else
           echo "Syft installation found"
         fi
