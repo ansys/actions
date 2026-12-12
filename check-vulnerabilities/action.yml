@@ -81,8 +81,8 @@ inputs:
     description: |
       Extra targets to be evaluated by safety. By default, it is set to an
       empty string. In case the library is installed (default behavior with
-      ``skip-install`` set to ``false``), this gets substituted into the install
-      command as follows (inside <INPUT>)::
+      ``skip-install`` set to ``false`` and no lockfile is available), this
+      gets substituted into the install command as follows (inside <INPUT>)::
 
         # For pip install
         pip install .[<INPUT>]
@@ -199,7 +199,9 @@ inputs:
 
   skip-install:
     description: |
-      Whether to skip the installation of the project.
+      Whether to skip the installation of the project. If a lockfile is
+      available, the action leverages it to check the dependencies without
+      installing the project or its dependencies.
       Pure documentation projects require that this input be set to ``true``
       because there is no Python library associated with the project.
     default: false
@@ -266,19 +268,30 @@ runs:
         repository: ${{ inputs.repo-full-name == '' && github.repository || inputs.repo-full-name }}
         persist-credentials: false
 
-    - name: "Auto-detect uv lockfile"
-      id: auto-detect-uv-lockfile
-      if: ${{ inputs.use-uv == 'true' }}
+    - name: "Detect lockfile"
+      id: detect-lockfile
       shell: bash
       run: |
+        lockfile=""
+        uv_lockfile_detected=false
+        poetry_lockfile_detected=false
         if [[ -f "uv.lock" ]]; then
-          echo "USE_UV_LOCKFILE=true" >> ${GITHUB_OUTPUT}
-        else
-          echo "USE_UV_LOCKFILE=false" >> ${GITHUB_OUTPUT}
+          uv_lockfile_detected=true
         fi
+        if [[ -f "poetry.lock" ]]; then
+          poetry_lockfile_detected=true
+        fi
+        if [[ "${uv_lockfile_detected}" == 'true' ]]; then
+          lockfile=uv
+        elif [[ "${poetry_lockfile_detected}" == 'true' ]]; then
+          lockfile=poetry
+        fi
+        echo "LOCKFILE=${lockfile}" >> "${GITHUB_OUTPUT}"
+        echo "UV_LOCKFILE_DETECTED=${uv_lockfile_detected}" >> "${GITHUB_OUTPUT}"
+        echo "POETRY_LOCKFILE_DETECTED=${poetry_lockfile_detected}" >> "${GITHUB_OUTPUT}"
 
     - uses: $/_logging
-      if: ${{ inputs.use-uv-audit == 'true' && steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE == 'false' }}
+      if: ${{ inputs.use-uv-audit == 'true' && steps.detect-lockfile.outputs.UV_LOCKFILE_DETECTED == 'false' }}
       with:
         level: "ERROR"
         message: >
@@ -301,11 +314,11 @@ runs:
         requirements-file: ${{ inputs.skip-install == 'true' && format('requirements/requirements_{0}.txt', inputs.extra-targets) || '' }}
 
     - uses: $/_logging
-      if: ${{ inputs.skip-install == 'true' && steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE == 'true' && steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS == 'true' }}
+      if: ${{ inputs.skip-install == 'true' && steps.detect-lockfile.outputs.LOCKFILE != '' && steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS == 'true' }}
       with:
         level: "ERROR"
         message: >
-          A uv.lock file was detected and a requirements file exists. Please, either use the
+          A lock file was detected and a requirements file exists. Please, either use the
           lock file or the requirements file, but not both.
 
     # ------------------------------------------------------------------------
@@ -349,7 +362,7 @@ runs:
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: false
-        provision-uv: ${{ inputs.use-uv }}
+        provision-uv: ${{ inputs.use-uv == 'true' || steps.detect-lockfile.outputs.LOCKFILE == 'uv' }}
         prune-uv-cache: true
 
     - name: "Set up poetry"
@@ -358,14 +371,15 @@ runs:
       with:
         with-export-plugin: true
 
-    # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
-    # the installation speed "uv pip" offers is what needs to be taken advantage of,
-    # using "uv venv" in a separate step is not necessary since "uv pip" will still
-    # work with existing virtual environments.
-    - name: "Create a virtual environment"
+    - name: "Create a virtual environment if installation is required"
+      if: steps.detect-lockfile.outputs.LOCKFILE == ''
       shell: bash
       run: |
         python -m venv .venv
+
+    - name: "Create security tools virtual environment"
+      shell: bash
+      run: |
         python -m venv .venv_bandit_safety
 
     - name: "Set up virtual environment activation command"
@@ -392,14 +406,18 @@ runs:
         fi
 
     # ------------------------------------------------------------------------
+    # Install project dependencies (no lock file found) and create file to be used for vulnerability checks
+    # ------------------------------------------------------------------------
 
     - uses: $/_logging
+      if: steps.detect-lockfile.outputs.LOCKFILE == ''
       with:
         level: "INFO"
         message: >
           Install package and save installed packages in requirements-for-safety.txt
 
     - name: "Update pip"
+      if: steps.detect-lockfile.outputs.LOCKFILE == ''
       shell: bash
       env:
         ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
@@ -409,12 +427,11 @@ runs:
 
     - name: "Install library"
       shell: bash
-      if: ${{ inputs.skip-install == 'false' }}
+      if: inputs.skip-install == 'false' && steps.detect-lockfile.outputs.LOCKFILE == ''
       env:
         BUILD_BACKEND: ${{ steps.github-environment-variables.outputs.BUILD_BACKEND }}
         ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
         EXTRA_TARGETS: ${{ inputs.extra-targets }}
-        USE_UV_LOCKFILE: ${{ steps.auto-detect-uv-lockfile.outputs.USE_UV_LOCKFILE }}
       # Note: we need to use an array to store the extra targets, otherwise
       # the shell expansion messes with the quotes in the poetry case.
       run: |
@@ -436,49 +453,62 @@ runs:
         if [[ "${BUILD_BACKEND}" == 'poetry' ]]; then
           poetry install --extras "${extra_targets}"
         elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
-          if [[ "${USE_UV_LOCKFILE}" == 'true' ]]; then
-            if [[ "${EXTRA_TARGETS}" != '' ]]; then
-              uv sync --frozen --extra "${EXTRA_TARGETS}" --no-default-groups
-            else
-              uv sync --frozen --no-default-groups
-            fi
-          else
-            uv pip install ."${extra_targets}"
-          fi
+          uv pip install ."${extra_targets}"
         else
           python -m pip install ."${extra_targets}"
         fi
 
     - name: "Install dependencies from the requirements file"
       shell: bash
-      if: ${{ (inputs.skip-install == 'true' ) && (steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS == 'true') }}
+      if: inputs.skip-install == 'true' && steps.detect-lockfile.outputs.LOCKFILE == '' && steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS == 'true'
       env:
         EXTRA_TARGETS: ${{ inputs.extra-targets }}
         ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
         USE_UV: ${{ inputs.use-uv }}
       run: |
-        $ACTIVATE_VENV
-        if [[ "$USE_UV" == 'true' ]]; then
+        ${ACTIVATE_VENV}
+        if [[ "${USE_UV}" == 'true' ]]; then
           uv pip install -r requirements/requirements_${EXTRA_TARGETS}.txt
         else
           python -m pip install -r requirements/requirements_${EXTRA_TARGETS}.txt
         fi
 
-    - name: "Save installed packages"
+    - name: "Prepare requirements file to audit"
+      id: safety-requirements
       shell: bash
       env:
         ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
         BUILD_BACKEND: ${{ steps.github-environment-variables.outputs.BUILD_BACKEND }}
+        LOCKFILE: ${{ steps.detect-lockfile.outputs.LOCKFILE }}
+        EXISTS_REQUIREMENTS: ${{ steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS }}
+        EXTRA_TARGETS: ${{ inputs.extra-targets }}
+        SKIP_INSTALL: ${{ inputs.skip-install }}
+        USE_UV: ${{ inputs.use-uv }}
       run: |
-        ${ACTIVATE_VENV}
-        # Direct-URL lines ("pkg @ https://...") make "safety check" crash when a vulnerability is found
-        if [[ "${BUILD_BACKEND}" == 'poetry' ]]; then
-          poetry export --without-hashes --format=requirements.txt > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
-        elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
-          uv pip list --format freeze --exclude-editable > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+        requirements_file="${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+        if [[ "${LOCKFILE}" == 'uv' ]]; then
+          export_args=(--frozen --no-default-groups --no-emit-project --no-hashes)
+          if [[ -n "${EXTRA_TARGETS}" ]]; then
+            export_args+=(--extra "${EXTRA_TARGETS}")
+          fi
+          uv export "${export_args[@]}" --output-file "${requirements_file}"
+        elif [[ "${LOCKFILE}" == 'poetry' ]]; then
+          export_args=(--without-hashes --format=requirements.txt --only main)
+          if [[ -n "${EXTRA_TARGETS}" ]]; then
+            export_args+=(--extras "${EXTRA_TARGETS}")
+          fi
+          poetry export "${export_args[@]}" > "${requirements_file}"
         else
-          python -m pip list --format freeze --exclude-editable > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+          ${ACTIVATE_VENV}
+          if [[ "${BUILD_BACKEND}" == 'poetry' ]]; then
+            poetry export --without-hashes --format=requirements.txt > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+          elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
+            uv pip list --format freeze --exclude-editable > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+          else
+            python -m pip list --format freeze --exclude-editable > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+          fi
         fi
+        echo "REQUIREMENTS_FILE_TO_AUDIT=${requirements_file}" >> "${GITHUB_OUTPUT}"
 
     # ------------------------------------------------------------------------
 
@@ -486,9 +516,9 @@ runs:
       with:
         level: "INFO"
         message: >
-          Install and run security tools without installing the library.
+          Install and run security tools on requirements file to audit.
 
-    - name: "Update pip"
+    - name: "Update pip in security tools virtual environment"
       shell: bash
       env:
         ACTIVATE_VENV_BANDIT_SAFETY: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV_BANDIT_SAFETY }}
@@ -565,6 +595,7 @@ runs:
       env:
         ACTIVATE_VENV_BANDIT_SAFETY: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV_BANDIT_SAFETY }}
         SAFETY_CONFIGFILE: ${{ inputs.safety-configfile }}
+        REQUIREMENTS_FILE_TO_AUDIT: ${{ steps.safety-requirements.outputs.REQUIREMENTS_FILE_TO_AUDIT }}
       run: |
         ${ACTIVATE_VENV_BANDIT_SAFETY}
         # Set the safety policy file to use
@@ -577,7 +608,7 @@ runs:
         fi
 
         # Run safety vulnerability checks and strip safety scan deprecation notes from the output
-        safety check -o bare --save-json info_safety.json --continue-on-error --policy-file "${SAFETY_POLICY_FILE}" -r "${GITHUB_ACTION_PATH}/requirements-for-safety.txt" 2>&1 \
+        safety check -o bare --save-json info_safety.json --continue-on-error --policy-file "${SAFETY_POLICY_FILE}" -r "${REQUIREMENTS_FILE_TO_AUDIT}" 2>&1 \
         | grep -v -E '^\+==|^$|DEPRECATED:.*has been DEPRECATED|encourage switching to the new'
 
     - uses: $/_logging
@@ -641,10 +672,8 @@ runs:
       shell: bash
       continue-on-error: true
       env:
-        ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
         UV_MALWARE_CHECK: 1
       run: |
-        ${ACTIVATE_VENV}
         uv audit --frozen --no-default-groups --preview-features audit-command > info_uv_audit.log 2>&1
 
     - name: "Run advisory checks"
