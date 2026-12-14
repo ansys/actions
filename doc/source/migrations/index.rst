@@ -7,6 +7,15 @@ This guide provides information on new features, breaking changes, how to migrat
 from one version of the actions to another, and other upstream dependencies that
 have been updated.
 
+Development
+-----------
+
+**Breaking Changes**
+
+- **Python 3.11 minimum:** actions using the shared Python setup no longer support Python 3.10,
+  due to Python 3.10 being at its end of life. Update the ``python-version`` input and
+  workflow matrices to Python 3.11 or newer.
+
 Version ``v11.2``
 -----------------
 
