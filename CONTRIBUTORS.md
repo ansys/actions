@@ -19,6 +19,7 @@
 * [German](https://github.com/germa89)
 * [Guillem Barroso](https://github.com/GuillemBarroso)
 * [inimaz](https://github.com/inimaz)
+* [Iñigo Imaz Chacón](https://github.com/inigoimaz)
 * [Jeff Moody](https://github.com/ansjmoody)
 * [Kathy Pippert](https://github.com/PipKat)
 * [Kerry McAdams](https://github.com/klmcadams)
