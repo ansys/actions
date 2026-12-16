@@ -77,7 +77,7 @@ runs:
         level: "ERROR"
         message: >
           Python version ${{ inputs.python-version }} is no longer supported. Please use a
-          version greater than 3.9.
+          version greater than 3.10.
 
     # NOTE: When a workflow is triggered without using the cache, it can lead to a failure
     # in the Post Run action saying that the cache folder doesn't exist on disk.
