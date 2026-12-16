@@ -91,7 +91,7 @@ runs:
         level: "ERROR"
         message: >
           Python version ${{ inputs.python-version }} is no longer supported. Please use a
-          version greater than 3.9.
+          version greater than 3.10.
 
     - uses: $/_logging
       if: inputs.provision-uv != ''
