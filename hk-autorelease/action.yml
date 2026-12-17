@@ -48,10 +48,17 @@ description: |
   reports an error after its write may have succeeded (for example, PR creation during a
   connection failure), verify the remote state before retrying.
 
-  Conflicts limited to the version file and lock files are resolved by keeping the release
-  branch's conflicting hunks while retaining non-conflicting changes. If this leaves a
-  cherry-picked commit with no changes, the action logs that it is skipping the commit and
-  continues with the remaining selected commits.
+  During a ``patch`` merge, conflicts in the version file and lock files are resolved by
+  keeping the release branch's conflicting hunks and retaining non-conflicting changes.
+  For fragments in the directory configured in main's ``[tool.towncrier]`` section of
+  ``towncrier.toml`` or ``pyproject.toml``, the complete main-branch version (including
+  deletion) is kept. All other conflicts abort the merge. Without an explicitly configured
+  Towncrier directory, fragment conflicts require manual resolution.
+
+  During ``patch-cherry-pick``, conflicts limited to the version file and lock files are
+  resolved by keeping the release branch's conflicting hunks while retaining non-conflicting
+  changes. If this leaves a cherry-picked commit with no changes, the action logs that it
+  is skipping the commit and continues with the remaining selected commits.
 
   .. important:: **Required GitHub Permissions**
 
