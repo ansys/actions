@@ -260,23 +260,35 @@ runs:
         git config --global user.email "${BOT_EMAIL}"
 
     - name: "Set up Python 3.14"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: '3.14'
         use-cache: false
-        provision-uv: true
         prune-uv-cache: true
+
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        "${PYTHON_PATH}" -m venv .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
 
     - name: "Install required packages"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
       run: |
-        uv pip install --no-managed-python --system --upgrade pip
-        uv pip install --no-managed-python --system --no-deps -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" --upgrade pip
+        uv pip install --python "${PYTHON_PATH}" --no-deps -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Run auto release"
       id: autorelease
       shell: bash
       env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         GH_TOKEN: ${{ inputs.token }}
         RELEASE_TYPE: ${{ inputs.release-type }}
         VERSION_SOURCE: ${{ inputs.version-source }}
@@ -286,4 +298,4 @@ runs:
         CHERRY_PICK_COMMITS: ${{ inputs.cherry-pick-commits }}
         LOCK_FILE_TOOL: ${{ inputs.lock-file-tool }}
       run: |
-        python ${GITHUB_ACTION_PATH}/autorelease.py
+        "${PYTHON_PATH}" "${GITHUB_ACTION_PATH}/autorelease.py"

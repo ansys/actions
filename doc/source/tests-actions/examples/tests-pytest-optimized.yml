@@ -7,10 +7,10 @@ tests:
      matrix:
          os: [ubuntu-latest, windows-latest]
          cfg:
-           - {python-version: '3.7', markers: '-m fast', extra-args: ''}
-           - {python-version: '3.8', markers: '-m plotting', extra-args: ''}
-           - {python-version: '3.9', markers: '', extra-args: '--doctest-modules src'}
-           - {python-version: '3.10', markers: '', extra-args: '--cov=ansys.<library> --cov-report=term --cov-report=html:.cov/html'}
+           - {python-version: '3.11', markers: '-m fast', extra-args: ''}
+           - {python-version: '3.12', markers: '-m plotting', extra-args: ''}
+           - {python-version: '3.13', markers: '', extra-args: '--doctest-modules src'}
+           - {python-version: '3.14', markers: '', extra-args: '--cov=ansys.<library> --cov-report=term --cov-report=html:.cov/html'}
      fail-fast: false
   steps:
 

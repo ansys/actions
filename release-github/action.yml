@@ -182,12 +182,12 @@ inputs:
     required: false
     type: boolean
 
-  use-uv:
+  use-uv: # TODO: Remove deprecated input in v13
     description: |
-      Whether to use uv as the default package manager instead of pip. Default value is ``true``.
-    default: true
+      DEPRECATED. This input is ignored because this action always uses uv.
     required: false
-    type: boolean
+    default: ''
+    type: string
 
   tag-name:
     description: |
@@ -232,6 +232,14 @@ runs:
         permissions: "contents: write"
         token: ${{ inputs.token }}
         doc-url: "https://actions.docs.ansys.com/version/stable/release-actions/index.html#release-github-action"
+
+    - uses: $/_logging
+      if: inputs.use-uv != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``use-uv`` input is deprecated, ignored, and will be removed in v13.
+          This action always uses uv.
 
     - uses: $/_logging # TODO: Remove in v12
       if: inputs.tomli-version != ''
@@ -470,24 +478,33 @@ runs:
       run: ls -R dist/
 
     - name: "Set up Python"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
+
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        "${PYTHON_PATH}" -m venv .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
 
     - name: "Install tomlkit and pypandoc"
       shell: bash
       env:
-        INSTALL_COMMAND: ${{ inputs.use-uv == 'true' && 'uv pip install --no-managed-python --system' || 'python -m pip install' }}
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
-        ${INSTALL_COMMAND} -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Filter SBOM or wheelhouse files (if needed)"
       if: inputs.dist-filter != ''
-      shell: python
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       env:
         DIST_FILTER: ${{ inputs.dist-filter }}
       run: |
@@ -509,7 +526,7 @@ runs:
 
     - name: "Get the release notes body"
       if: inputs.changelog-release-notes == 'true'
-      shell: python
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       run: |
         import os
         import sys
@@ -528,7 +545,7 @@ runs:
 
     - name: "Get the release notes body from a file"
       if: inputs.release-notes-file != ''
-      shell: python
+      shell: ${{ steps.python-venv.outputs.python-path }} {0}
       env:
         RELEASE_NOTES_FILE: ${{ inputs.release-notes-file }}
       run: |

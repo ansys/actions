@@ -7,6 +7,15 @@ This guide provides information on new features, breaking changes, how to migrat
 from one version of the actions to another, and other upstream dependencies that
 have been updated.
 
+Development
+-----------
+
+**Breaking Changes**
+
+- **Python 3.11 minimum:** actions using the shared Python setup no longer support Python 3.10,
+  due to Python 3.10 being at its end of life. Update the ``python-version`` input and
+  workflow matrices to Python 3.11 or newer.
+
 Version ``v11.2``
 -----------------
 
@@ -677,8 +686,8 @@ Version ``v8.2``
 - Added a new action named ``ansys/actions/hk-automerge-prs``. This action allows maintainers to auto-approve and merge
   ``dependabot`` PRs and ``pre-commit.ci`` PRs. It is recommended to add the action at the end of the workflow, once all the
   stages have finished successfully. That way, in case a repository has failing stages, it is not run. This action runs only if
-  the PR has been created by ``dependabot`` or ``pre-commit.ci``. You can see an example of its implementation
-  `here <https://github.com/ansys/pyansys/blob/e00400f3b0ad3c09d82d91a97045e6b4d3d7692c/.github/workflows/ci-build.yml#L226-L239>`_
+  the PR has been created by ``dependabot`` or ``pre-commit.ci``. You can see
+  `an example of its implementation <https://github.com/ansys/pyansys/blob/e00400f3b0ad3c09d82d91a97045e6b4d3d7692c/.github/workflows/ci-build.yml#L226-L239>`_
   and the `associated PR/commit <https://github.com/ansys/pyansys/commit/e9f221428a9cc7fc64dd5f775699871288063512>`_.
 
 - Added a new input parameter ``use-ansys-default-template`` to the ``ansys/actions/doc-changelog`` action.
