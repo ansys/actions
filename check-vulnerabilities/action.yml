@@ -345,11 +345,11 @@ runs:
           Set up python to check vulnerabilities.
 
     - name: "Set up Python ${{ inputs.python-version }}"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: false
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: true
 
     - name: "Set up poetry"
@@ -364,9 +364,11 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
-        python -m venv .venv_bandit_safety
+        "${PYTHON_PATH}" -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv_bandit_safety
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command
@@ -618,8 +620,10 @@ runs:
       id: detect-uv-audit-malware-check
       if: ${{ inputs.use-uv-audit == 'true' }}
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python ${GITHUB_ACTION_PATH}/../python-utils/detect_uv_audit_malware_check.py
+        "${PYTHON_PATH}" "${GITHUB_ACTION_PATH}/../python-utils/detect_uv_audit_malware_check.py"
 
     - uses: $/_logging
       if: ${{ inputs.use-uv-audit == 'true' && steps.detect-uv-audit-malware-check.outputs.HAS_AUDIT_MALWARE_CHECK == 'false' }}

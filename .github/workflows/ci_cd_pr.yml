@@ -156,15 +156,17 @@ jobs:
           persist-credentials: false
 
       - name: "Set up Python"
+        id: setup-python
         uses: $/_setup-python
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           use-cache: false
-          provision-uv: true
           prune-uv-cache: true
 
       - name: Create virtual environment
-        run: uv venv .venv
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        run: uv venv --python "${PYTHON_PATH}" .venv
 
       - name: Install dependencies
         run: |
@@ -542,6 +544,44 @@ jobs:
           trust-ansys-actions: true
           checkout: false
 
+  setup-python-version-test:
+    name: "Test _setup-python with Python ${{ matrix.python-version }}"
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.14', '3.14.2']
+    steps:
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Set up Python"
+        id: setup-python
+        uses: $/_setup-python
+        with:
+          python-version: ${{ matrix.python-version }}
+          use-cache: false
+          prune-uv-cache: false
+
+      - name: "Verify selected Python version"
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ matrix.python-version }}
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+        run: |
+          "${PYTHON_PATH}" - <<'PY'
+          import os
+          import sys
+
+          expected = tuple(int(part) for part in os.environ["EXPECTED_VERSION"].split("."))
+          actual = sys.version_info[: len(expected)]
+          if actual != expected:
+              raise SystemExit(f"Expected Python {expected}, got {sys.version_info}.")
+          print(f"Verified Python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}")
+          PY
+
   python-utilites-test:
     name: "Run all python utilities tests"
     runs-on: ubuntu-latest
@@ -551,17 +591,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: $/_setup-python
+      - name: "Set up Python"
+        id: setup-python
+        uses: $/_setup-python
         with:
           python-version: ${{ env.MAIN_PYTHON_VERSION }}
           use-cache: false
-          provision-uv: false
           prune-uv-cache: false
 
       - name: "Install test dependencies"
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          python -m pip install pytest packaging tomlkit
+          "${PYTHON_PATH}" -m pip install pytest packaging tomlkit
 
       - name: "Run all python utilities and action script tests"
+        env:
+          PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         run: |
-          pytest -vv python-utils hk-autorelease
+          "${PYTHON_PATH}" -m pytest -vv python-utils hk-autorelease

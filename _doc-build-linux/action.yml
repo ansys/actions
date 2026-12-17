@@ -294,7 +294,7 @@ runs:
     - name: "Create a virtual environment"
       shell: bash
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Auto-detect uv lockfile"
       id: auto-detect-uv-lockfile
