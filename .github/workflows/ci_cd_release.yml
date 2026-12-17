@@ -316,9 +316,7 @@ jobs:
         release_body="$(cat <<EOF
         If you are migrating the actions of your project to a new major release, breaking changes can be expected.
 
-        To make sure everything is compatible with your current workflow, refer to the
-        [Migration Guide for v${RELEASE_MAJOR}](${RELEASE_MIGRATION_LINK}) to find out more
-        about new features and potential breaking changes.
+        To make sure everything is compatible with your current workflow, refer to the [Migration Guide for v${RELEASE_MAJOR}](${RELEASE_MIGRATION_LINK}) to find out more about new features and potential breaking changes.
         EOF
         )"
 
