@@ -25,8 +25,10 @@
 import ast
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
+from fnmatch import fnmatch
 import os
 from pathlib import Path
+import posixpath
 import re
 import subprocess
 import sys
@@ -735,6 +737,81 @@ def classify_merge_conflict(conflicted_files: list[str], version_location: str) 
     )
 
 
+def towncrier_fragment_paths(main_branch: str, paths: list[str]) -> set[str]:
+    """Return conflicting paths recognized as fragments by main's Towncrier configuration."""
+    # Read the incoming branch, not the release worktree or a conflicted pyproject.toml.
+    files = set(
+        run_git(
+            "ls-tree", "-z", "--name-only", main_branch, "--", "towncrier.toml", "pyproject.toml"
+        ).split("\0")
+    )
+    config_file = next(
+        (name for name in ("towncrier.toml", "pyproject.toml") if name in files), None
+    )
+    if not config_file:
+        return set()
+    try:
+        config = tomlkit.parse(run_git("show", f"{main_branch}:{config_file}"))
+    except tomlkit.exceptions.ParseError as error:
+        raise AutoReleaseError(
+            f"Invalid Towncrier configuration in '{config_file}': {error}"
+        ) from error
+    towncrier = config.get("tool", {}).get("towncrier", {})
+    directory = towncrier.get("directory")
+    if not isinstance(directory, str) or not directory:
+        return set()
+    directory = posixpath.normpath(directory)
+    if posixpath.isabs(directory) or directory == ".." or directory.startswith("../"):
+        raise AutoReleaseError("Towncrier fragment directory must be inside the repository.")
+
+    sections = towncrier.get("section")
+    section_paths = [section["path"] for section in sections] if sections is not None else [""]
+    fragment_dirs = {
+        posixpath.normpath(posixpath.join(directory, section)) for section in section_paths
+    }
+    if any(
+        path == ".." or path.startswith("../") or posixpath.isabs(path) for path in fragment_dirs
+    ):
+        raise AutoReleaseError("Towncrier section directories must be inside the repository.")
+
+    # Towncrier supports both custom type tables and type arrays, or its default types.
+    types = towncrier.get("fragment", {})
+    if types:
+        fragment_types = set(types)
+    elif towncrier.get("type"):
+        fragment_types = {
+            entry.get("directory", entry["name"].lower()) for entry in towncrier["type"]
+        }
+    else:
+        fragment_types = {"feature", "bugfix", "doc", "removal", "misc"}
+    ignored = [".gitignore", ".gitkeep", ".keep", "readme", "readme.md", "readme.rst", "*~"]
+    ignored.extend(pattern.lower() for pattern in towncrier.get("ignore", []))
+    template = towncrier.get("template")
+    if isinstance(template, str):
+        ignored.append(posixpath.basename(template).lower())
+    issue_pattern = towncrier.get("issue_pattern", "")
+    orphan_prefix = towncrier.get("orphan_prefix", "+")
+
+    fragments = set()
+    for path in paths:
+        parent, name = posixpath.split(path)
+        if (parent or ".") not in fragment_dirs or any(
+            fnmatch(name.lower(), pattern) for pattern in ignored
+        ):
+            continue
+        parts = name.split(".")
+        # A fragment's category can be followed by a counter or file extension.
+        for index in reversed(range(1, len(parts))):
+            if parts[index] in fragment_types:
+                issue = ".".join(parts[:index]).strip()
+                if not issue_pattern or (orphan_prefix and issue.startswith(orphan_prefix)):
+                    fragments.add(path)
+                elif re.fullmatch(issue_pattern, issue):
+                    fragments.add(path)
+                break
+    return fragments
+
+
 def keep_ours_in_conflicts(path: str) -> None:
     """Resolve each conflict hunk in ``path`` by keeping the current branch's side, then stage it.
 
@@ -817,15 +894,14 @@ def find_latest_release_tag() -> tuple[int, int, int]:
 
 
 def merge_main_into_release(main_branch: str, version_location: str) -> None:
-    """Merge ``main_branch`` into the current branch, auto-resolving version/lock conflicts.
+    """Merge ``main_branch``, auto-resolving version, lock, and fragment conflicts.
 
     Parameters
     ----------
     main_branch : str
         Name of the branch to merge into the current branch.
     version_location : str
-        Path to the version file; conflicting hunks in it (and in lock files) are resolved
-        by keeping the current branch's side.
+        Path to the version file; its conflicting hunks are kept from the release branch.
     """
     log_progress(f"Merging '{main_branch}' into the release branch.")
     result = subprocess.run(
@@ -834,28 +910,59 @@ def merge_main_into_release(main_branch: str, version_location: str) -> None:
     if result.returncode == 0:
         return
 
-    conflicted = run_git("diff", "--name-only", "--diff-filter=U").splitlines()
-    if classify_merge_conflict(conflicted, version_location):
-        for path in conflicted:
-            keep_ours_in_conflicts(path)
-        run_git("commit", "--no-edit")
-        return
+    completed = False
+    conflicted = []
+    try:
+        conflicted = [
+            path
+            for path in run_git("diff", "-z", "--name-only", "--diff-filter=U").split("\0")
+            if path
+        ]
+        version_and_locks = {
+            path
+            for path in conflicted
+            if classify_merge_conflict([path], posixpath.normpath(version_location))
+        }
+        remaining = set(conflicted) - version_and_locks
+        fragments = towncrier_fragment_paths(main_branch, list(remaining)) if remaining else set()
+        # Check every conflict before changing the index so mixed conflicts always abort.
+        if conflicted and remaining == fragments:
+            for path in conflicted:
+                if path in version_and_locks:
+                    keep_ours_in_conflicts(path)
+                    continue
+                entries = run_git("--literal-pathspecs", "ls-files", "-u", "-z", "--", path).split(
+                    "\0"
+                )
+                # Stage 3 is the incoming side; its absence means main deleted this fragment.
+                has_main = any(entry.split("\t", 1)[0].endswith(" 3") for entry in entries)
+                log_progress(f"Resolving fragment conflict in '{path}' using '{main_branch}'.")
+                if has_main:
+                    run_git("--literal-pathspecs", "checkout", "--theirs", "--", path)
+                    run_git("--literal-pathspecs", "add", "--", path)
+                else:
+                    run_git("--literal-pathspecs", "rm", "--", path)
+            run_git("commit", "--no-edit")
+            completed = True
+            return
 
-    log_progress("Aborting merge because conflicts could not be automatically resolved.")
-    run_git("merge", "--abort", check=False)
-    raise AutoReleaseError(
-        "Merge conflicts detected outside of the version file: "
-        f"{', '.join(conflicted) or 'unknown'}. Please resolve manually.\n"
-        f"git merge output:\n{result.stdout}\n{result.stderr}"
-    )
+        raise AutoReleaseError(
+            "Merge conflicts detected outside of the version file, lock files, "
+            "and configured changelog fragments: "
+            f"{', '.join(conflicted) or 'unknown'}. Please resolve manually.\n"
+            f"git merge output:\n{result.stdout}\n{result.stderr}"
+        )
+    finally:
+        if not completed:
+            log_progress("Aborting merge because conflicts could not be automatically resolved.")
+            run_git("merge", "--abort", check=bool(conflicted))
 
 
 def cherry_pick_commits_into_release(commits: list[str], version_location: str) -> None:
     """Cherry-pick each of ``commits`` onto the current branch, in order.
 
-    Auto-resolves conflicts the same way ``merge_main_into_release`` does, if they're limited
-    to the version file and/or lock files; skips commits emptied by that resolution and
-    aborts with a clear error for other conflicts.
+    Auto-resolves conflicts limited to the version file and/or lock files; skips commits
+    emptied by that resolution and aborts with a clear error for other conflicts.
 
     Parameters
     ----------
