@@ -159,19 +159,10 @@ inputs:
     required: false
     type: boolean
 
-  skip-python-setup:
+  skip-python-setup: # TODO: Remove deprecated input in v13
     description: |
-      Whether to skip the Python setup step performed by
-      ``ansys/actions/_setup-python``. If ``true``, the setup step is skipped
-      and the Python version already available in the environment is used.
-      This is useful when a specific Python installation is already on the
-      ``PATH`` and the setup step would override it.
-
-      .. warning::
-
-          When this option is enabled, the ``python-version`` input is ignored.
-          The Python version already available in the environment is used as-is.
-
+      DEPRECATED. This input is ignored because Python setup is always performed
+      to ensure that latest available Python version is used.
     required: false
     default: false
     type: boolean
@@ -195,6 +186,15 @@ runs:
         permissions: "${{ inputs.attest-provenance == 'true' && 'contents: read, id-token: write, attestations: write' || 'contents: read' }}"
         doc-url: "https://actions.docs.ansys.com/version/stable/build-actions/index.html#build-wheelhouse-action"
 
+    - uses: $/_logging
+      if: inputs.skip-python-setup != ''
+      with:
+        level: "WARNING"
+        message: >
+          The ``skip-python-setup`` input is deprecated, ignored, and will be removed in v13.
+          Python setup is always performed by this action to ensure that the latest available
+          Python version is used.
+
     - name: "Install Git and clone project"
       if: ${{ inputs.checkout == 'true' }}
       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -208,20 +208,12 @@ runs:
         requirements-file: ""
 
     - name: "Set up Python ${{ inputs.python-version }}"
-      if: ${{ inputs.skip-python-setup == 'false' }}
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
-
-    - uses: $/_logging
-      if: ${{ inputs.skip-python-setup == 'true' }}
-      with:
-        level: "INFO"
-        message: >
-          Skipping Python setup to use system Python.
 
     - name: "Identify the build system"
       id: build-system
@@ -247,38 +239,11 @@ runs:
         fi
         echo "wheelhouse_target=$( [[ "${TARGET}" == '' ]] && echo 'wheelhouse' || echo "${TARGET}-wheelhouse")" >> "${GITHUB_OUTPUT}"
 
-    # NOTE: Installation of poetry in a separate environment to the project to
-    # avoid situations in which both poetry and the project have shared
-    # dependencies with different version. This can lead to CICD failures. For
-    # more information, see https://github.com/ansys/actions/pull/560
-    - name: "Add pipx/bin directory to Github Path"
+    - name: "Set up poetry"
       if: steps.build-system.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: echo "${RUNNER_TEMP}/pipx/bin" >> "$GITHUB_PATH" # zizmor: ignore[github-env] no workaround for this
-
-    # NOTE: Poetry uses virtual environments when installing a project. As we
-    # want to control that creation, we store POETRY_VIRTUALENVS_CREATE=false
-    # in the GitHub environment.
-    - name: "Set poetry environment variable(s)"
-      if: steps.build-system.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: echo "POETRY_VIRTUALENVS_CREATE=false" >> "$GITHUB_ENV"
-
-    # NOTE: Install pipx in a location that can be used in following CICD jobs
-    # but ensure that poetry is installed in a temporary folder cleaned before
-    # and after each job. This way poetry is kinda "installed at system level"
-    # making it available in the following call and installed in a different
-    # environment from the project.
-    - name: "Install poetry and create a virtual environment"
-      if: steps.build-system.outputs.BUILD_BACKEND == 'poetry'
-      shell: bash
-      run: |
-        python -m pip install pipx
-        python -m pipx install poetry
-        python -m pipx inject poetry poetry-plugin-export
-      env:
-        PIPX_BIN_DIR: ${{ runner.temp }}/pipx/bin
-        PIPX_HOME : ${{ runner.temp }}/pipx/home
+      uses: $/_setup-poetry
+      with:
+        with-export-plugin: true
 
     # NOTE: A virtual environment is needed regardless in all cases. In uv's case,
     # the installation speed "uv pip" offers is what needs to be taken advantage of,
@@ -286,8 +251,10 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command
@@ -442,7 +409,14 @@ runs:
         if ! command -v syft > /dev/null; then
           echo "Syft not found, installation of v${SYFT_VERSION} in progress..."
           mkdir -p ~/.local/bin
-          curl -sSfL https://raw.githubusercontent.com/anchore/syft/"${SYFT_GIT_SHA}"/install.sh | sh -s -- -b ~/.local/bin v"${SYFT_VERSION}"
+          if command -v unzip > /dev/null || [[ "${RUNNER_OS}" != "Windows" ]]; then
+            curl -sSfL https://raw.githubusercontent.com/anchore/syft/"${SYFT_GIT_SHA}"/install.sh | sh -s -- -b ~/.local/bin v"${SYFT_VERSION}"
+          else
+            # unzip is intermittently missing on Windows runners, extract with Python instead
+            SYFT_ARCHIVE="$(mktemp -d)/syft.zip"
+            curl -sSfL -o "${SYFT_ARCHIVE}" "https://github.com/anchore/syft/releases/download/v${SYFT_VERSION}/syft_${SYFT_VERSION}_windows_amd64.zip"
+            python -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extract('syft.exe', sys.argv[2])" "${SYFT_ARCHIVE}" ~/.local/bin
+          fi
         else
           echo "Syft installation found"
         fi
