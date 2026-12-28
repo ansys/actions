@@ -41,7 +41,7 @@ more-itertools==11.2.1 ; platform_machine != 'ppc64le' and platform_machine != '
     #   jaraco-functools
 nh3==0.3.8
     # via readme-renderer
-packaging==26.3
+packaging==26.4
     # via
     #   build
     #   twine
