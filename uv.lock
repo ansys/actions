@@ -234,12 +234,12 @@ hk-autorelease = [
     { name = "tomlkit", specifier = "<=0.16" },
 ]
 hk-package-clean-except = [
-    { name = "fastcore", specifier = "<=2.3" },
+    { name = "fastcore", specifier = "<=2.3.29" },
     { name = "ghapi", specifier = "<=2.2" },
     { name = "packaging", specifier = "<=26.3" },
 ]
 hk-package-clean-untagged = [
-    { name = "fastcore", specifier = "<=2.3" },
+    { name = "fastcore", specifier = "<=2.3.29" },
     { name = "ghapi", specifier = "<=2.2" },
     { name = "packaging", specifier = "<=26.3" },
 ]
@@ -772,11 +772,11 @@ wheels = [
 
 [[package]]
 name = "fastcore"
-version = "2.2.22"
+version = "2.3.29"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/a3/92/b656ddaf084b4296f54d3f82ba96c58b2fd3bc36dd5a640de10c06d80dd7/fastcore-2.2.22.tar.gz", hash = "sha256:b243315cd5b78812aea0a54adb856d1c9551c3ee3d1b68ea7a369b75a2f7f2fb", size = 145216, upload-time = "2026-09-07T01:43:26.091Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fa/3c/f3691b74548c792480d3aeb51616540bd7a1a6d538e87ee06857e221d02d/fastcore-2.3.29.tar.gz", hash = "sha256:c753eea9bec5b6eae1ecf58ddd45bc16b0eaf303b658c188a4501a19f7ddb7b3", size = 167979, upload-time = "2026-12-21T04:53:57.225Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/52/8b/5d1d4c7d424306dfedde857019eb6c74d5e2927e382d224ff4bc3346c96d/fastcore-2.2.22-py3-none-any.whl", hash = "sha256:ea80c92717f14d0f5f92f1d9db9aaff26431554c502633341877562ef8ff007e", size = 151960, upload-time = "2026-09-07T01:43:24.624Z" },
+    { url = "https://files.pythonhosted.org/packages/6e/a5/a2c163dd63253c3b8b516015456970484abf08817fdf1d88791cdc370ad4/fastcore-2.3.29-py3-none-any.whl", hash = "sha256:1e61cd7c20e1c1a4b6e2446a92d331605ccded29a787e2ffdf02a1e35aa8afe3", size = 176523, upload-time = "2026-12-21T04:53:55.926Z" },
 ]
 
 [[package]]

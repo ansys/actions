@@ -56,12 +56,12 @@ hk-autorelease = [
     "tomlkit<=0.16",
 ]
 hk-package-clean-except = [
-    "fastcore<=2.3",
+    "fastcore<=2.3.29",
     "ghapi<=2.2",
     "packaging<=26.3",
 ]
 hk-package-clean-untagged = [
-    "fastcore<=2.3",
+    "fastcore<=2.3.29",
     "ghapi<=2.2",
     "packaging<=26.3",
 ]
