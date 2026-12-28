@@ -6,7 +6,7 @@ annotated-types==0.7.0
     # via pydantic
 anyio==4.14.2
     # via httpx
-authlib==1.7.2
+authlib==1.9.12
     # via safety
 bandit==1.9.4
 certifi==2026.10.19
@@ -70,7 +70,7 @@ marshmallow==4.3.1
     # via safety
 mdurl==0.1.2
     # via markdown-it-py
-nltk==3.10.3
+nltk==3.10.4
     # via safety
 packaging==26.3
     # via
@@ -88,7 +88,7 @@ pydantic-core==2.46.4
 pygithub==2.10.0
 pygments==2.20.0
     # via rich
-pyjwt==2.13.0
+pyjwt==2.15.1
     # via pygithub
 pynacl==1.6.2
     # via pygithub
