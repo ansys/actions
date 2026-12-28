@@ -17,7 +17,7 @@ packaging==26.3
 platformdirs==4.9.6
     # via virtualenv
 pre-commit==4.6.2
-python-discovery==1.6.2
+python-discovery==1.9.15
     # via virtualenv
 pyyaml==6.0.3
     # via pre-commit
