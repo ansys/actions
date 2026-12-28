@@ -117,6 +117,9 @@ uv = false
 prek = false
 virtualenv = false
 
+[tool.uv.audit]
+malware-check = true
+
 [tool.towncrier]
 package = "ansys.actions.core"
 package_dir  = ".ci/ansys-actions/src"

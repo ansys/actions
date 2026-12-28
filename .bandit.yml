@@ -1,0 +1,17 @@
+# Bandit configuration for the self-audit of this repository with the check-vulnerabilities action.
+exclude_dirs:
+  - ".venv"
+  - ".venv_bandit_safety"
+  - ".tox"
+  - ".ci"
+  - "doc"
+
+# The actions and their helper scripts call trusted CLI tools through subprocess.
+skips:
+  - "B404"
+  - "B603"
+  - "B607"
+
+assert_used:
+  skips:
+    - "*/test_*.py"

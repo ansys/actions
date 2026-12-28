@@ -230,6 +230,25 @@ inputs:
     required: false
     type: boolean
 
+  dependency-groups:
+    description: |
+      Dependency groups to audit, as specified in the ``[dependency-groups]``
+      table of the ``pyproject.toml`` file. Use a comma-separated list of
+      group names, for example ``'doc,tests'``. Use ``'all'`` to audit all
+      groups. By default, it is set to an empty string and no group is
+      audited.
+
+      Safety audits the project dependencies and the groups. If a lock file
+      is available, the action exports the groups from the lock file. If no
+      lock file is available, the action installs the groups from the
+      ``pyproject.toml`` file. For Poetry projects, the action always exports
+      the groups with Poetry. If ``use-uv-audit`` is ``true``, ``uv audit``
+      runs two times: one time for the project dependencies and one time for
+      the groups.
+    default: ''
+    required: false
+    type: string
+
 runs:
   using: "composite"
   steps:
@@ -365,6 +384,22 @@ runs:
         use-cache: false
         prune-uv-cache: true
 
+    - name: "Resolve dependency groups"
+      id: dependency-groups
+      if: ${{ inputs.dependency-groups != '' }}
+      shell: bash
+      env:
+        DEPENDENCY_GROUPS: ${{ inputs.dependency-groups }}
+      run: |
+        if [[ "${DEPENDENCY_GROUPS}" == 'all' ]]; then
+          # tomllib needs Python 3.11 or later, but the project can use Python 3.10.
+          groups=$(uv run --no-project --python ">=3.11" python -c 'import tomllib; print(" ".join(tomllib.load(open("pyproject.toml", "rb")).get("dependency-groups", {})))')
+        else
+          groups="${DEPENDENCY_GROUPS//,/ }"
+        fi
+        echo "Dependency groups to audit: ${groups}"
+        echo "GROUPS=${groups}" >> "${GITHUB_OUTPUT}"
+
     - name: "Set up poetry"
       if: steps.github-environment-variables.outputs.BUILD_BACKEND == 'poetry'
       uses: $/_setup-poetry
@@ -477,6 +512,25 @@ runs:
           python -m pip install -r requirements/requirements_${EXTRA_TARGETS}.txt
         fi
 
+    - name: "Install dependency groups"
+      shell: bash
+      if: steps.detect-lockfile.outputs.LOCKFILE == '' && steps.github-environment-variables.outputs.BUILD_BACKEND != 'poetry' && steps.dependency-groups.outputs.GROUPS != ''
+      env:
+        ACTIVATE_VENV: ${{ steps.virtual-environment-activation-command.outputs.ACTIVATE_VENV }}
+        BUILD_BACKEND: ${{ steps.github-environment-variables.outputs.BUILD_BACKEND }}
+        DEPENDENCY_GROUPS: ${{ steps.dependency-groups.outputs.GROUPS }}
+      run: |
+        ${ACTIVATE_VENV}
+        group_args=()
+        for group in ${DEPENDENCY_GROUPS}; do
+          group_args+=(--group "${group}")
+        done
+        if [[ "${BUILD_BACKEND}" == 'uv' ]]; then
+          uv pip install "${group_args[@]}"
+        else
+          python -m pip install "${group_args[@]}"
+        fi
+
     - name: "Prepare requirements file to audit"
       id: safety-requirements
       shell: bash
@@ -486,18 +540,26 @@ runs:
         LOCKFILE: ${{ steps.detect-lockfile.outputs.LOCKFILE }}
         EXISTS_REQUIREMENTS: ${{ steps.check-exists-requirements-file.outputs.EXISTS_REQUIREMENTS }}
         EXTRA_TARGETS: ${{ inputs.extra-targets }}
+        DEPENDENCY_GROUPS: ${{ steps.dependency-groups.outputs.GROUPS }}
         SKIP_INSTALL: ${{ inputs.skip-install }}
         USE_UV: ${{ inputs.use-uv }}
       run: |
         requirements_file="${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+        poetry_groups="main"
+        for group in ${DEPENDENCY_GROUPS}; do
+          poetry_groups+=",${group}"
+        done
         if [[ "${LOCKFILE}" == 'uv' ]]; then
           export_args=(--frozen --no-default-groups --no-emit-project --no-hashes)
           if [[ -n "${EXTRA_TARGETS}" ]]; then
             export_args+=(--extra "${EXTRA_TARGETS}")
           fi
+          for group in ${DEPENDENCY_GROUPS}; do
+            export_args+=(--group "${group}")
+          done
           uv export "${export_args[@]}" --output-file "${requirements_file}"
         elif [[ "${LOCKFILE}" == 'poetry' ]]; then
-          export_args=(--without-hashes --format=requirements.txt --only main)
+          export_args=(--without-hashes --format=requirements.txt --only "${poetry_groups}")
           if [[ -n "${EXTRA_TARGETS}" ]]; then
             export_args+=(--extras "${EXTRA_TARGETS}")
           fi
@@ -505,7 +567,7 @@ runs:
         else
           ${ACTIVATE_VENV}
           if [[ "${BUILD_BACKEND}" == 'poetry' ]]; then
-            poetry export --without-hashes --format=requirements.txt > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
+            poetry export --without-hashes --format=requirements.txt --only "${poetry_groups}" > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
           elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
             uv pip list --format freeze --exclude-editable > "${GITHUB_ACTION_PATH}/requirements-for-safety.txt"
           else
@@ -679,8 +741,19 @@ runs:
       continue-on-error: true
       env:
         UV_MALWARE_CHECK: 1
+        DEPENDENCY_GROUPS: ${{ steps.dependency-groups.outputs.GROUPS }}
       run: |
-        uv audit --frozen --no-default-groups --preview-features audit-command > info_uv_audit.log 2>&1
+        # uv audit exits with an error when it finds vulnerabilities. The log is parsed later.
+        audit_args=(--frozen --no-default-groups --preview-features audit-command)
+        uv audit "${audit_args[@]}" > info_uv_audit.log 2>&1 || true
+
+        if [[ -n "${DEPENDENCY_GROUPS}" ]]; then
+          group_args=()
+          for group in ${DEPENDENCY_GROUPS}; do
+            group_args+=(--only-group "${group}")
+          done
+          uv audit "${audit_args[@]}" "${group_args[@]}" >> info_uv_audit.log 2>&1 || true
+        fi
 
     - name: "Run advisory checks"
       shell: bash

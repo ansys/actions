@@ -142,7 +142,7 @@ def test_main_logs_release_progress(git_repo, monkeypatch, capsys, tmp_path, rel
         "RELEASE_BRANCH_PREFIX": "release/",
         "LOCK_FILE_TOOL": "none",
         "GITHUB_OUTPUT": str(output_file),
-        "GH_TOKEN": "secret-must-not-be-logged",
+        "GH_TOKEN": "secret-must-not-be-logged",  # nosec B105
     }.items():
         monkeypatch.setenv(name, value)
 

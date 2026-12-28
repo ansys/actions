@@ -46,6 +46,22 @@ jobs:
           bot-user: ${{ secrets.PYANSYS_CI_BOT_USERNAME }}
           bot-email: ${{ secrets.PYANSYS_CI_BOT_EMAIL }}
 
+  check-vulnerabilities:
+    name: "Check vulnerabilities in the actions dependencies"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: $/check-vulnerabilities
+        with:
+          python-version: ${{ env.MAIN_PYTHON_VERSION }}
+          python-package-name: "ansys-actions-ci-dependencies"
+          dependency-groups: "all"
+          use-uv-audit: true
+          source-directory: "."
+          bandit-configfile: ".bandit.yml"
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+
   test-build-wheelhouse-flit:
     name: "Test build-wheelhouse action using ansys-actions-flit package"
     runs-on: ${{ matrix.os }}
