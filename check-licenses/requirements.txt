@@ -3,5 +3,5 @@
 pip-licenses==5.5.5
 prettytable==3.18.0
     # via pip-licenses
-wcwidth==0.9.0
+wcwidth==0.9.6
     # via prettytable
