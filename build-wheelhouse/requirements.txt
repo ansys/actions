@@ -3,7 +3,7 @@
 build==1.6.1
 colorama==0.4.6 ; os_name == 'nt'
     # via build
-packaging==26.3
+packaging==26.4
     # via
     #   build
     #   wheel
