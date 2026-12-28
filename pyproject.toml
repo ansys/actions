@@ -70,7 +70,7 @@ release-github = [
     "tomlkit<=0.16",
 ]
 check-actions-security = [
-    "zizmor<=1.31",
+    "zizmor<=1.33.1",
 ]
 release-pypi = [
     "twine<=7.1",
