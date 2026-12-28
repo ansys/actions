@@ -9,6 +9,22 @@ This document contains the release notes for the Ansys Actions project.
 
 .. towncrier release notes start
 
+`11.2.3 <https://github.com/ansys/actions/releases/tag/v11.2.3>`_ - December 28, 2026
+=====================================================================================
+
+.. tab-set::
+
+
+  .. tab-item:: Maintenance
+
+    .. list-table::
+        :header-rows: 0
+        :widths: auto
+
+        * - Bump dependency version
+          - `#1699 <https://github.com/ansys/actions/pull/1699>`_
+
+
 `11.2.2 <https://github.com/ansys/actions/releases/tag/v11.2.2>`_ - December 11, 2026
 =====================================================================================
 
