@@ -3,8 +3,9 @@ updates:
   - package-ecosystem: "uv"
     directory: "/"
     schedule:
-      interval: "monthly"
-      day: "wednesday"
+      interval: "cron"
+      cronjob: "0 0 */14 * *" # bi-weekly
+    open-pull-request-limit: 30
     cooldown:
       default-days: 7
       include:
