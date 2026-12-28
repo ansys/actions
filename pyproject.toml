@@ -91,7 +91,7 @@ quality = [
   "prek<=0.6",
   "ruff<=0.17",
   # NOTE: This one is particular and only contains patch releases atm
-  "ty<=0.0.77",
+  "ty<=1.5.0",
 ]
 doc = [
     "ansys-sphinx-theme>=1.11",
