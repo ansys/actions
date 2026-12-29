@@ -219,12 +219,11 @@ runs:
         requirements-file: ""
 
     - name: "Set up Python"
-      if: inputs.skip-install == 'false'
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
 
     - name: "Identify the build system"
@@ -255,8 +254,10 @@ runs:
     - name: Create a virtual environment
       if: inputs.skip-install == 'false'
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command
@@ -303,8 +304,10 @@ runs:
     - name: Create a virtual environment for pip-licenses
       id: virtual-environment-activation-command-pip-licenses
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv-pip-licenses
+        "${PYTHON_PATH}" -m venv .venv-pip-licenses
         if [[ ${RUNNER_OS} == 'Windows' ]]; then
           echo "ACTIVATE_VENV_PIP_LICENSES=$(echo 'source .venv-pip-licenses/scripts/activate')" >> $GITHUB_OUTPUT
         else

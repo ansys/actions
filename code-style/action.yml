@@ -321,11 +321,11 @@ runs:
           Set up python to check code style.
 
     - name: "Set up Python"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: ${{ inputs.python-version }}
         use-cache: ${{ inputs.use-python-cache }}
-        provision-uv: ${{ inputs.use-uv }}
         prune-uv-cache: ${{ inputs.use-python-cache != 'true' }}
 
     - name: "Set up poetry"
@@ -340,8 +340,10 @@ runs:
     # work with existing virtual environments.
     - name: "Create a virtual environment"
       shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
       run: |
-        python -m venv .venv
+        "${PYTHON_PATH}" -m venv .venv
 
     - name: "Set up virtual environment activation command"
       id: virtual-environment-activation-command
@@ -432,7 +434,7 @@ runs:
         elif [[ "${BUILD_BACKEND}" == 'uv' ]]; then
           uv pip install -r ${REQUIREMENTS_FILE}
         else
-          pip install -r ${REQUIREMENTS_FILE}
+          python -m pip install -r ${REQUIREMENTS_FILE}
         fi
 
     - name: "Run pre-commit"

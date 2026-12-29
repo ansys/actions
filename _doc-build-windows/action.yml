@@ -337,7 +337,7 @@ runs:
 
     - name: "Create a virtual environment"
       shell: powershell
-      run: python -m venv .venv
+      run: '& $env:PYTHON_PATH -m venv .venv'
 
     - name: "Auto-detect uv lockfile"
       id: auto-detect-uv-lockfile

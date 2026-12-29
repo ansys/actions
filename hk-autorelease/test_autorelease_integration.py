@@ -31,10 +31,12 @@ from autorelease import (
     AutoReleaseError,
     cherry_pick_commits_into_release,
     main,
+    merge_main_into_release,
     read_version,
     run_minor_major_release,
     run_patch_cherry_pick_release,
     run_patch_release,
+    towncrier_fragment_paths,
     write_version,
 )
 import pytest
@@ -305,8 +307,8 @@ def test_run_patch_release_clean_merge(git_repo, monkeypatch):
     assert read_version(git_repo.version_source, git_repo.version_location) == "0.2.1"
 
 
-def test_run_patch_release_auto_resolves_version_only_conflict(git_repo, monkeypatch, capsys):
-    """Test that a patch release auto-resolves a merge conflict limited to the version file."""
+def test_run_patch_release_auto_resolves_version_conflict(git_repo, monkeypatch):
+    """A patch merge keeps the release branch's version on conflict."""
     calls = []
     monkeypatch.setattr(
         "autorelease.create_dev_version_bump_pr", _fake_create_dev_version_bump_pr(calls)
@@ -324,14 +326,269 @@ def test_run_patch_release_auto_resolves_version_only_conflict(git_repo, monkeyp
     release_version, branch = run_patch_release(
         git_repo.version_source, git_repo.version_location, "main", "release/", "none"
     )
-
     assert release_version == "0.2.1"
-    assert (
-        f"Resolving conflicts in '{git_repo.version_location}' by keeping the release branch"
-        in capsys.readouterr().out
-    )
     _run("checkout", branch, cwd=git_repo.path)
     assert read_version(git_repo.version_source, git_repo.version_location) == "0.2.1"
+    assert _run("status", "--porcelain", cwd=git_repo.path) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+@pytest.mark.parametrize("config_file", ["pyproject.toml", "towncrier.toml"])
+def test_merge_keeps_main_renamed_fragment_after_release_deletes_it(git_repo, config_file):
+    """A rename/delete conflict keeps the renamed fragment from main."""
+    root = git_repo.path
+    fragments = root / "notes" / "fragments"
+    fragments.mkdir(parents=True)
+    (root / config_file).write_text(
+        '[tool.towncrier]\ndirectory = "notes/fragments"\n', encoding="utf-8"
+    )
+    old = fragments / "3234.bugfix.md"
+    old.write_text("A dependency update.\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "add fragments", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    _run("rm", "notes/fragments/3234.bugfix.md", cwd=root)
+    _run("commit", "-m", "consume fragment", cwd=root)
+    _run("checkout", "main", cwd=root)
+    _run("mv", "notes/fragments/3234.bugfix.md", "notes/fragments/3292.bugfix.md", cwd=root)
+    _run("commit", "-m", "rename fragment", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    merge_main_into_release("main", "VERSION")
+
+    assert (fragments / "3292.bugfix.md").read_text(encoding="utf-8") == "A dependency update.\n"
+    assert not old.exists()
+    assert _run("status", "--porcelain", cwd=root) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+def test_run_patch_release_with_renamed_fragment_conflict(git_repo, monkeypatch):
+    """A patch release publishes the main-side fragment after a rename/delete conflict."""
+    root = git_repo.path
+    fragments = root / "doc" / "changelog.d"
+    fragments.mkdir(parents=True)
+    (root / "towncrier.toml").write_text(
+        '[tool.towncrier]\ndirectory = "doc/changelog.d"\n'
+        '[[tool.towncrier.type]]\ndirectory = "dependencies"\nname = "Dependencies"\n',
+        encoding="utf-8",
+    )
+    (fragments / "3234.dependencies.md").write_text("Dependency update.\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "add fragment", cwd=root)
+    _run("push", "origin", "main", cwd=root)
+    monkeypatch.setattr(
+        "autorelease.create_dev_version_bump_pr", _fake_create_dev_version_bump_pr([])
+    )
+    run_minor_major_release("minor", "file", "VERSION", "main", "release/", "none")
+    _run("checkout", "release/0.2", cwd=root)
+    _run("rm", "doc/changelog.d/3234.dependencies.md", cwd=root)
+    _run("commit", "-m", "consume fragment", cwd=root)
+    _run("push", "origin", "release/0.2", cwd=root)
+    _run("checkout", "main", cwd=root)
+    _run(
+        "mv",
+        "doc/changelog.d/3234.dependencies.md",
+        "doc/changelog.d/3292.dependencies.md",
+        cwd=root,
+    )
+    _run("commit", "-m", "rename fragment", cwd=root)
+    _run("push", "origin", "main", cwd=root)
+
+    version, branch = run_patch_release("file", "VERSION", "main", "release/", "none")
+
+    assert (version, branch) == ("0.2.1", "release/0.2")
+    assert _run("show", "origin/release/0.2:doc/changelog.d/3292.dependencies.md", cwd=root) == (
+        "Dependency update."
+    )
+    assert _run("ls-remote", "--tags", "origin", "refs/tags/v0.2.1", cwd=root)
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+@pytest.mark.parametrize("main_deletes", [False, True])
+@pytest.mark.parametrize("custom_type", [False, True])
+@pytest.mark.parametrize("issue", ["42", "42[1]"])
+def test_merge_accepts_main_fragment_content_or_deletion(
+    git_repo, main_deletes, custom_type, issue
+):
+    """Main wins for both content and modify/delete conflicts."""
+    root = git_repo.path
+    fragments = root / "changes"
+    fragments.mkdir()
+    config = '[tool.towncrier]\ndirectory = "changes"\n'
+    if custom_type:
+        config += '[[tool.towncrier.type]]\ndirectory = "dependencies"\nname = "Dependencies"\n'
+    (root / "pyproject.toml").write_text(config, encoding="utf-8")
+    fragment = fragments / f"{issue}.{'dependencies' if custom_type else 'bugfix'}.md"
+    fragment.write_text("original\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "add fragment", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    fragment.write_text("release\n", encoding="utf-8")
+    _run("commit", "-am", "release changes", cwd=root)
+    _run("checkout", "main", cwd=root)
+    if main_deletes:
+        _run("--literal-pathspecs", "rm", str(fragment.relative_to(root)), cwd=root)
+    else:
+        fragment.write_text("main\n", encoding="utf-8")
+    _run("commit", "-am", "main changes", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    merge_main_into_release("main", "VERSION")
+
+    if main_deletes:
+        assert not fragment.exists()
+    else:
+        assert fragment.read_text(encoding="utf-8") == "main\n"
+    assert _run("status", "--porcelain", cwd=root) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+@pytest.mark.parametrize("configured", [False, True])
+def test_merge_aborts_on_nonfragment_conflict(git_repo, configured):
+    """No config or a non-fragment inside the configured directory must not be auto-resolved."""
+    root = git_repo.path
+    (root / "changes").mkdir()
+    if configured:
+        (root / "pyproject.toml").write_text(
+            '[tool.towncrier]\ndirectory = "changes"\n', encoding="utf-8"
+        )
+    target = root / "changes" / ("README.md" if configured else "42.bugfix.md")
+    target.write_text("base\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "base", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    target.write_text("release\n", encoding="utf-8")
+    _run("commit", "-am", "release", cwd=root)
+    _run("checkout", "main", cwd=root)
+    target.write_text("main\n", encoding="utf-8")
+    _run("commit", "-am", "main", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    with pytest.raises(AutoReleaseError, match="Merge conflicts detected"):
+        merge_main_into_release("main", "VERSION")
+    assert target.read_text(encoding="utf-8") == "release\n"
+    assert _run("status", "--porcelain", cwd=root) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+@pytest.mark.parametrize("unrelated", [False, True])
+def test_merge_handles_fragment_version_and_lock_conflicts(git_repo, unrelated):
+    """Resolve all supported conflicts together, but abort if another file also conflicts."""
+    root = git_repo.path
+    (root / "changes").mkdir()
+    (root / "pyproject.toml").write_text(
+        '[tool.towncrier]\ndirectory = "changes"\n', encoding="utf-8"
+    )
+    fragment = root / "changes" / "42.bugfix.md"
+    lock = root / "uv.lock"
+    version = root / "VERSION"
+    paths = [fragment, lock, version]
+    if unrelated:
+        paths.append(root / "README.md")
+    for path in paths:
+        path.write_text("base\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "base", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    for path in paths:
+        path.write_text("release\n", encoding="utf-8")
+    _run("commit", "-am", "release", cwd=root)
+    _run("checkout", "main", cwd=root)
+    for path in paths:
+        path.write_text("main\n", encoding="utf-8")
+    _run("commit", "-am", "main", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    if unrelated:
+        with pytest.raises(AutoReleaseError, match="Merge conflicts detected"):
+            merge_main_into_release("main", "VERSION")
+        assert fragment.read_text(encoding="utf-8") == "release\n"
+    else:
+        merge_main_into_release("main", "VERSION")
+        assert fragment.read_text(encoding="utf-8") == "main\n"
+    assert lock.read_text(encoding="utf-8") == "release\n"
+    assert version.read_text(encoding="utf-8") == "release\n"
+    assert _run("status", "--porcelain", cwd=root) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+def test_merge_uses_main_configuration_and_section(git_repo):
+    """Configuration added on main and custom fragment sections are honored."""
+    root = git_repo.path
+    fragment = root / "notes" / "api" / "42.dependencies.md"
+    fragment.parent.mkdir(parents=True)
+    fragment.write_text("base\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "base", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    fragment.write_text("release\n", encoding="utf-8")
+    _run("commit", "-am", "release", cwd=root)
+    _run("checkout", "main", cwd=root)
+    fragment.write_text("main\n", encoding="utf-8")
+    (root / "towncrier.toml").write_text(
+        '[tool.towncrier]\ndirectory = "notes"\n'
+        '[[tool.towncrier.section]]\nname = "API"\npath = "api"\n'
+        "[tool.towncrier.fragment.dependencies]\n",
+        encoding="utf-8",
+    )
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "main", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    merge_main_into_release("main", "VERSION")
+
+    assert fragment.read_text(encoding="utf-8") == "main\n"
+    assert _run("status", "--porcelain", cwd=root) == ""
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+@pytest.mark.parametrize("path", ["changes/uv.lock", "changes/42.bugfix.md"])
+def test_merge_resolves_fragment_shaped_lock_or_version_file_using_release(git_repo, path):
+    """Version and lock files take precedence over fragment-shaped filenames."""
+    root = git_repo.path
+    (root / "changes").mkdir()
+    (root / "towncrier.toml").write_text(
+        '[tool.towncrier]\ndirectory = "changes"\n'
+        "[tool.towncrier.fragment.lock]\n[tool.towncrier.fragment.bugfix]\n",
+        encoding="utf-8",
+    )
+    target = root / path
+    target.write_text("base\n", encoding="utf-8")
+    _run("add", ".", cwd=root)
+    _run("commit", "-m", "base", cwd=root)
+    _run("checkout", "-b", "release/0.2", cwd=root)
+    target.write_text("release\n", encoding="utf-8")
+    _run("commit", "-am", "release", cwd=root)
+    _run("checkout", "main", cwd=root)
+    target.write_text("main\n", encoding="utf-8")
+    _run("commit", "-am", "main", cwd=root)
+    _run("checkout", "release/0.2", cwd=root)
+
+    version_location = "./changes/42.bugfix.md" if path.endswith("bugfix.md") else "VERSION"
+    merge_main_into_release("main", version_location)
+    assert target.read_text(encoding="utf-8") == "release\n"
+
+
+@pytest.mark.parametrize("git_repo", ["file"], indirect=True)
+def test_towncrier_fragment_paths_excludes_ignored_files_and_templates(git_repo):
+    """Files ignored by Towncrier are never considered auto-resolvable fragments."""
+    root = git_repo.path
+    (root / "towncrier.toml").write_text(
+        '[tool.towncrier]\ndirectory = "changes"\n'
+        'ignore = ["ignored.*"]\ntemplate = "changes/template.bugfix.md"\n',
+        encoding="utf-8",
+    )
+    _run("add", "towncrier.toml", cwd=root)
+    _run("commit", "-m", "configure towncrier", cwd=root)
+
+    paths = [
+        "changes/42.bugfix.md",
+        "changes/ignored.bugfix.md",
+        "changes/template.bugfix.md",
+        "changes/README.md",
+        "changes/subdir/43.bugfix.md",
+    ]
+    assert towncrier_fragment_paths("main", paths) == {"changes/42.bugfix.md"}
 
 
 def test_run_patch_release_aborts_on_unrelated_conflict(git_repo, monkeypatch):
@@ -710,13 +967,12 @@ def _assert_release_keeps_version_and_gets_dependency(git_repo, branch):
 
 @pytest.mark.parametrize("git_repo", ["pyproject"], indirect=True)
 def test_run_patch_release_auto_resolves_pyproject_and_lock_file_conflict(git_repo, monkeypatch):
-    """Test that a patch release keeps the release side of conflicting pyproject/lock hunks."""
+    """A patch merge keeps release-side version hunks while retaining other changes."""
     _setup_uv_project_with_diverged_main(git_repo, monkeypatch)
 
     release_version, branch = run_patch_release(
         "pyproject", "pyproject.toml", "main", "release/", "uv"
     )
-
     assert release_version == "0.2.1"
     _assert_release_keeps_version_and_gets_dependency(git_repo, branch)
 

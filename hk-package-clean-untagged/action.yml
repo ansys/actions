@@ -60,27 +60,38 @@ runs:
         doc-url: "https://actions.docs.ansys.com/version/stable/housekeeping-actions/index.html#package-cleanup-of-untagged-versions"
 
     - name: "Set up Python 3.14"
+      id: setup-python
       uses: $/_setup-python
       with:
         python-version: '3.14'
         use-cache: false
-        provision-uv: true
         prune-uv-cache: true
+
+    - name: "Create isolated environment"
+      id: python-venv
+      shell: bash
+      env:
+        PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
+      run: |
+        "${PYTHON_PATH}" -m venv .venv
+        echo "python-path=${GITHUB_WORKSPACE}/.venv/bin/python" >> "${GITHUB_OUTPUT}"
 
     - name: "Install required packages"
       shell: bash
       env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         UV_EXCLUDE_NEWER: "false"
       run: |
-        uv pip install --no-managed-python --system --no-deps -r ${GITHUB_ACTION_PATH}/requirements.txt
+        uv pip install --python "${PYTHON_PATH}" --no-deps -r "${GITHUB_ACTION_PATH}/requirements.txt"
 
     - name: "Run package cleanup"
       shell: bash
       env:
+        PYTHON_PATH: ${{ steps.python-venv.outputs.python-path }}
         ALLOW_LAST_DAYS: ${{ inputs.allow-last-days }}
         PACKAGE_ORG: ${{ inputs.package-org }}
         PACKAGE_NAME: ${{ inputs.package-name }}
         PACKAGE_DELETION_TOKEN: ${{ inputs.token }}
       run: |
-        python ${GITHUB_ACTION_PATH}/../python-utils/hk_package_clean_untagged.py
+        "${PYTHON_PATH}" "${GITHUB_ACTION_PATH}/../python-utils/hk_package_clean_untagged.py"
 
