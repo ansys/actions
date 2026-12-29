@@ -24,7 +24,7 @@ jobs:
       environment: ${{ steps.block.outputs.environment }}
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -66,7 +66,7 @@ jobs:
     steps:
 
      - name: "Checkout project"
-       uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+       uses: actions/checkout@v7.0.1
        with:
         persist-credentials: false
 
@@ -104,7 +104,7 @@ jobs:
       pull-requests: write # Needed to create changelog fragment PR comments
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -126,7 +126,7 @@ jobs:
     needs: changelog-fragment
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -151,7 +151,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -188,7 +188,7 @@ jobs:
       checks: write # Needed for Vale to report results in a check run
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -228,7 +228,7 @@ jobs:
       fail-fast: false
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -268,7 +268,7 @@ jobs:
     steps:
 
       - name: "Install Git and clone pyansys-geometry repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           repository: ansys/pyansys-geometry
@@ -337,7 +337,7 @@ jobs:
     steps:
 
       - name: "Install Git and clone pydpf-composites repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           repository: ansys/pydpf-composites
@@ -398,7 +398,7 @@ jobs:
     steps:
 
       - name: "Install Git and clone pyaedt repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           repository: ansys/pyaedt
@@ -428,7 +428,7 @@ jobs:
     steps:
 
       - name: "Install Git and clone PyAEDT repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           repository: ansys/pyaedt
@@ -459,7 +459,7 @@ jobs:
     steps:
 
       - name: "Install Git and clone pyansys-geometry repository"
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
           repository: ansys/pyansys-geometry
@@ -532,7 +532,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -543,6 +543,20 @@ jobs:
           auditing-level: 'high'
           trust-ansys-actions: true
           checkout: false
+  
+  verify-lockfile:
+    name: Verify actions.lock
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read # Needed to read the workflows and the lockfile
+    steps:
+      - name: "Checkout repository"
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Verify actions.lock is in sync with the workflows"
+        uses: github/gh-actions-lock@verify/v0.5.1
 
   setup-python-version-test:
     name: "Test _setup-python with Python ${{ matrix.python-version }}"
@@ -553,7 +567,7 @@ jobs:
         python-version: ['3.14', '3.14.2']
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -587,7 +601,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
