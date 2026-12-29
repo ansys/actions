@@ -2,14 +2,14 @@
 #    uv export --format requirements.txt --group tests-pytest --output-file tests-pytest/requirements.txt --no-hashes --no-default-groups
 colorama==0.4.6 ; sys_platform == 'win32'
     # via pytest
-iniconfig==2.3.0
+iniconfig==2.3.1
     # via pytest
 packaging==26.3
     # via pytest
-pluggy==1.6.0
+pluggy==1.7.0
     # via pytest
-pygments==2.20.0
+pygments==2.21.0
     # via pytest
-pytest==9.1.1
+pytest==9.2.0
     # via pytest-randomly
-pytest-randomly==5.0.0
+pytest-randomly==5.1.0
