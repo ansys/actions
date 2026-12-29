@@ -543,7 +543,7 @@ jobs:
           auditing-level: 'high'
           trust-ansys-actions: true
           checkout: false
-  
+
   verify-lockfile:
     name: Verify actions.lock
     runs-on: ubuntu-latest
