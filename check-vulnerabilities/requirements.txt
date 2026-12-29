@@ -6,7 +6,7 @@ annotated-types==0.8.0
     # via pydantic
 anyio==4.16.0
     # via httpx
-authlib==1.9.12
+authlib==1.10.0
     # via safety
 bandit==1.9.4
 certifi==2026.11.20
@@ -126,6 +126,7 @@ typer==0.25.1
 typing-extensions==4.16.0
     # via
     #   anyio
+    #   authlib
     #   pydantic
     #   pydantic-core
     #   pygithub
