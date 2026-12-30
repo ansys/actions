@@ -204,7 +204,9 @@ graph LR
 ```
 
 If your project uses GitHub environments with **Prevent self-review**, use the
-same-workflow-run mode. For more information, see the
+same-workflow-run mode. In this mode, one run updates the changelog and
+publishes the release. To turn it on, set `same-workflow: true` in the
+`doc-deploy-changelog` action. For more information, see the
 [release workflow setup].
 
 ### Labels workflow
