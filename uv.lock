@@ -1,12 +1,12 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.12"
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy'",
     "python_full_version < '3.13'",
 ]
@@ -242,12 +242,12 @@ hk-autorelease = [
     { name = "tomlkit", specifier = "<=0.16" },
 ]
 hk-package-clean-except = [
-    { name = "fastcore", specifier = "<=2.3" },
+    { name = "fastcore", specifier = "<=2.3.30" },
     { name = "ghapi", specifier = "<=2.2" },
     { name = "packaging", specifier = "<=26.3" },
 ]
 hk-package-clean-untagged = [
-    { name = "fastcore", specifier = "<=2.3" },
+    { name = "fastcore", specifier = "<=2.3.30" },
     { name = "ghapi", specifier = "<=2.2" },
     { name = "packaging", specifier = "<=26.3" },
 ]
@@ -874,10 +874,10 @@ version = "0.23"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy'",
 ]
 sdist = { url = "https://files.pythonhosted.org/packages/39/a4/5180d9afc57e8fca05601dd652bdff19604c218814037fe90ffc7625a50a/docutils-0.23.tar.gz", hash = "sha256:746f5060322511280a1e50eb76846ed6bf2342984b2ac04dc42caa1a8d78799e", size = 2303823, upload-time = "2026-05-27T17:41:06.934Z" }
@@ -908,11 +908,11 @@ wheels = [
 
 [[package]]
 name = "fastcore"
-version = "2.3.0"
+version = "2.3.30"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/1e/90/26701a2d4e06bdfaa504f0716d9fbd67e2efa764cad43bca24d180a883d2/fastcore-2.3.0.tar.gz", hash = "sha256:8715ca9218f192c3ad71dd2c3db074b13f702422538ad27c41bee55e0e7ccdc9", size = 152119, upload-time = "2026-11-27T18:37:20.855Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/81/08/d79efbb18e84b8bf8866dcdb05c91112391d932ac48d315876ba7e95828e/fastcore-2.3.30.tar.gz", hash = "sha256:81807100bb5abc644fbb0c6c3418169283f8691f564ec6568e41f1986899cf49", size = 168108, upload-time = "2026-12-21T19:21:48.252Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7b/35/14ce35b1d716f79f37a0d31c6114d5d6b27829a74245030bcfe49bfed84c/fastcore-2.3.0-py3-none-any.whl", hash = "sha256:b40eb5056eca6254d8a6f59a922de8fcfd18ce2c859e25b5cb4cef43b11ebd63", size = 159840, upload-time = "2026-11-27T18:37:19.484Z" },
+    { url = "https://files.pythonhosted.org/packages/2b/4d/f49225a631fbcd9eacbc54edcf73937368d59848e4b381b02657175f234c/fastcore-2.3.30-py3-none-any.whl", hash = "sha256:75704554555edd4cc00c76b71b7010d2810c164e4621573a2b4f659c463b6435", size = 176660, upload-time = "2026-12-21T19:21:46.665Z" },
 ]
 
 [[package]]
@@ -3195,10 +3195,10 @@ version = "9.2.0"
 source = { registry = "https://pypi.org/simple" }
 resolution-markers = [
     "python_full_version >= '3.15' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
-    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version >= '3.15' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.14.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.14.*' and platform_python_implementation == 'PyPy'",
+    "python_full_version == '3.13.*' and platform_python_implementation != 'PyPy'",
     "python_full_version == '3.13.*' and platform_python_implementation == 'PyPy'",
 ]
 dependencies = [
