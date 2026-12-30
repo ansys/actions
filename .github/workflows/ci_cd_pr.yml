@@ -194,7 +194,6 @@ jobs:
           safety-configfile: ".safety-ignore.yml"
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
           use-uv-audit: true
-          hide-log: false
 
   doc-style:
     name: "Doc style"
