@@ -193,6 +193,7 @@ jobs:
           bandit-configfile: ".bandit.yml"
           safety-configfile: ".safety-ignore.yml"
           token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          hide-log: false
 
   doc-style:
     name: "Doc style"
