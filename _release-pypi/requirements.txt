@@ -10,7 +10,7 @@ cryptography==51.0.1 ; platform_machine != 'ppc64le' and platform_machine != 's3
     # via secretstorage
 docutils==0.22.4 ; python_full_version < '3.13'
     # via readme-renderer
-docutils==0.23 ; python_full_version >= '3.13'
+docutils==0.23.2 ; python_full_version >= '3.13'
     # via readme-renderer
 id==1.6.1
     # via twine

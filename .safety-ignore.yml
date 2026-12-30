@@ -1,0 +1,90 @@
+# Safety policy for the self-audit of this repository.
+# The default policy for users of the action is in check-vulnerabilities/.safety-ignore.yml.
+
+security:
+  ignore-vulnerabilities:
+    # filelock
+    SFTY-20261023-10299: # CVE-2026-112907
+      reason: &filelock-reason >-
+        safety 3.8.1 requires filelock<4.0, which keeps filelock at 3.32.7.
+        The fixes are in filelock 4.x. See
+        https://github.com/pyupio/safety/issues/925 and
+        https://github.com/pyupio/safety/issues/932.
+        This can be removed when safety permits filelock 4.x.
+      expires: null
+    SFTY-20261017-54654: # CVE-2026-112908
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-81101: # CVE-2026-112909
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261017-72390: # CVE-2026-112910
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-25530: # CVE-2026-112911
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-34461: # CVE-2026-112912
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261023-24590: # CVE-2026-112913
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-18367: # CVE-2026-112915
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-13394: # CVE-2026-112935
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-11422: # CVE-2026-112936
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261017-57659: # CVE-2026-112938
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261020-91319: # CVE-2026-112939
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261023-16869: # CVE-2026-112940
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-75942: # CVE-2026-144334
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-07890: # CVE-2026-144338
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-93241: # CVE-2026-144342
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-01155: # CVE-2026-144353
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-66673: # CVE-2026-144381
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-59541: # CVE-2026-144382
+      reason: *filelock-reason
+      expires: null
+    SFTY-20261204-33120: # CVE-2026-144386
+      reason: *filelock-reason
+      expires: null
+
+    # docutils
+    SFTY-20261204-24071: # CVE-2026-144963
+      reason: &docutils-reason >-
+        For Python 3.12, which this repository supports, the newest
+        Sphinx is 9.1.1, and it requires docutils<0.23.
+        This can be removed when Python 3.12 support ends.
+      expires: null
+    SFTY-20261204-30612: # CVE-2026-144966
+      reason: *docutils-reason
+      expires: null
+
+    # pillow
+    SFTY-20261222-34975: # CVE-2026-137940
+      reason: >-
+        No fixed release of pillow is available. This repository uses pillow
+        only to build its documentation.
+        This can be removed when a fixed release is available.
+      expires: null

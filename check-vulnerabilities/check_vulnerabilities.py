@@ -62,6 +62,14 @@ _SSL_CORPORATE_NETWORK_HINT = (
     "bundle that includes both the corporate root CA and the standard certifi bundle."
 )
 
+_UV_AUDIT_SUMMARY = re.compile(
+    r"Found\s+(?:(?P<known_no>no)|(?P<known>\d+))\s+known\s+vulnerabilit(?:y|ies)\s+and\s+"
+    r"(?:(?P<adverse_no>no)|(?P<adverse>\d+))\s+adverse\s+project\s+status(?:es)?\s+in\s+"
+    r"(?P<packages>\d+)\s+packages?",
+    flags=re.IGNORECASE,
+)
+_UV_AUDIT_DETAILS_MARKER = re.compile(r"(?m)^Vulnerabilities:\s*$")
+
 
 def dict_hash(dictionary: dict[str, Any]) -> str:
     """MD5 hash of a dictionary.
@@ -76,12 +84,43 @@ def dict_hash(dictionary: dict[str, Any]) -> str:
     str
         MD5 hash of the dictionary.
     """
-    dhash = hashlib.md5()
+    dhash = hashlib.md5(usedforsecurity=False)
     # We need to sort arguments so {'a': 1, 'b': 2} is
     # the same as {'b': 2, 'a': 1}
     encoded = json.dumps(dictionary, sort_keys=True).encode()
     dhash.update(encoded)
     return dhash.hexdigest()
+
+
+def parse_uv_audit_log(uv_audit_output: str) -> tuple[int, int, str]:
+    """Parse the output of one or more ``uv audit`` runs.
+
+    Parameters
+    ----------
+    uv_audit_output : str
+        Content of ``info_uv_audit.log``.
+
+    Returns
+    -------
+    tuple[int, int, str]
+        Total known vulnerabilities, total adverse project statuses, and
+        vulnerability details of all runs.
+    """
+    summaries = list(_UV_AUDIT_SUMMARY.finditer(uv_audit_output))
+    if not summaries:
+        raise RuntimeError(
+            "Unable to parse uv audit summary from 'info_uv_audit.log'. "
+            "Expected line starting with 'Found ... known vulnerabilities and ... "
+            "adverse project statuses in ... packages'."
+        )
+
+    known_vulnerabilities = sum(int(summary.group("known") or "0") for summary in summaries)
+    adverse_project_statuses = sum(int(summary.group("adverse") or "0") for summary in summaries)
+
+    detail_sections = _UV_AUDIT_DETAILS_MARKER.split(uv_audit_output)[1:]
+    details = "\n\n".join(_UV_AUDIT_SUMMARY.sub("", section).strip() for section in detail_sections)
+
+    return known_vulnerabilities, adverse_project_statuses, details
 
 
 def _validate_repository(ctx, param, value: str) -> str:
@@ -149,38 +188,18 @@ def check_vulnerabilities(
 
     # Parse uv audit output log when uv audit has been enabled in the action.
     if uv_audit_enabled:
-        uv_audit_known_vulnerabilities = 0
-        uv_audit_adverse_project_statuses = 0
-
         uv_audit_log_path = Path("info_uv_audit.log")
         if not uv_audit_log_path.exists():
             raise FileNotFoundError("Uv audit was enabled but 'info_uv_audit.log' is missing.")
-        else:
-            uv_audit_output = uv_audit_log_path.read_text(encoding="utf-8", errors="replace")
 
-            marker_match = re.search(r"(?m)^Vulnerabilities:\s*$", uv_audit_output)
-            if marker_match:
-                uv_audit_vulnerability_details = uv_audit_output[marker_match.end() :].strip()
-
-            summary_match = re.search(
-                r"Found\s+(?:(?P<known_no>no)|(?P<known>\d+))\s+known\s+vulnerabilit(?:y|ies)\s+and\s+"
-                r"(?:(?P<adverse_no>no)|(?P<adverse>\d+))\s+adverse\s+project\s+status(?:es)?\s+in\s+"
-                r"(?P<packages>\d+)\s+packages",
-                uv_audit_output,
-                flags=re.IGNORECASE,
-            )
-
-            if summary_match:
-                uv_audit_known_vulnerabilities = int(summary_match.group("known") or "0")
-                uv_audit_adverse_project_statuses = int(summary_match.group("adverse") or "0")
-                if uv_audit_known_vulnerabilities > 0 or uv_audit_adverse_project_statuses > 0:
-                    new_advisory_detected = True
-            else:
-                raise RuntimeError(
-                    "Unable to parse uv audit summary from 'info_uv_audit.log'. "
-                    "Expected line starting with 'Found ... known vulnerabilities and ... "
-                    "adverse project statuses in ... packages'."
-                )
+        uv_audit_output = uv_audit_log_path.read_text(encoding="utf-8", errors="replace")
+        (
+            uv_audit_known_vulnerabilities,
+            uv_audit_adverse_project_statuses,
+            uv_audit_vulnerability_details,
+        ) = parse_uv_audit_log(uv_audit_output)
+        if uv_audit_known_vulnerabilities > 0 or uv_audit_adverse_project_statuses > 0:
+            new_advisory_detected = True
 
     # Connect to the repository
     g = github.Github(auth=github.Auth.Token(TOKEN))

@@ -181,6 +181,23 @@ jobs:
           source .venv/bin/activate
           ty check --ignore unresolved-import ./**/*.py
 
+  check-vulnerabilities:
+    name: "Check vulnerabilities in the actions dependencies"
+    needs: check-dependabot-pr
+    runs-on: ubuntu-latest
+    steps:
+      - uses: $/check-vulnerabilities
+        with:
+          dev-mode: true
+          python-version: ${{ env.MAIN_PYTHON_VERSION }}
+          python-package-name: "ansys-actions-ci-dependencies"
+          dependency-groups: "all"
+          source-directory: "."
+          bandit-configfile: ".bandit.yml"
+          safety-configfile: ".safety-ignore.yml"
+          token: ${{ secrets.PYANSYS_CI_BOT_TOKEN }}
+          use-uv-audit: true
+
   doc-style:
     name: "Doc style"
     runs-on: ubuntu-latest
