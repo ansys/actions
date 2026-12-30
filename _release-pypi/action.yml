@@ -172,7 +172,9 @@ runs:
         echo "Git tag version: ${TAG_VERSION}"
 
         # Find first wheel or sdist
-        ARTIFACT_FILE="$(ls "${ARTIFACT_DIR}"/*.whl "${ARTIFACT_DIR}"/*.tar.gz 2>/dev/null | head -n 1)"
+        shopt -s nullglob
+        artifact_files=("${ARTIFACT_DIR}"/*.whl "${ARTIFACT_DIR}"/*.tar.gz)
+        ARTIFACT_FILE="${artifact_files[0]:-}"
 
         if [[ -z "${ARTIFACT_FILE}" ]]; then
           echo "No wheel or sdist found in ${ARTIFACT_DIR}"

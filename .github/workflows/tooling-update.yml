@@ -36,9 +36,9 @@ jobs:
           # Exit if there are no changes to commit
           if git diff --quiet --exit-code; then
             echo "No updates to tooling detected."
-            echo "updated=false" >> "$GITHUB_OUTPUT"
+            echo "updated=false" >> "${GITHUB_OUTPUT}"
           else
-            echo "updated=true" >> "$GITHUB_OUTPUT"
+            echo "updated=true" >> "${GITHUB_OUTPUT}"
           fi
 
       - name: Create PR with the dependency update
@@ -194,9 +194,11 @@ jobs:
           PY
 
           # Pass the release details to the PR step.
-          echo "updated=true" >> "${GITHUB_OUTPUT}"
-          echo "release=${latest_release}" >> "${GITHUB_OUTPUT}"
-          echo "uv_ref=${latest_uv_ref}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "updated=true"
+            echo "release=${latest_release}"
+            echo "uv_ref=${latest_uv_ref}"
+          } >> "${GITHUB_OUTPUT}"
 
       - name: Create update pull request
         if: steps.update.outputs.updated == 'true'
@@ -231,8 +233,8 @@ jobs:
           PR_BODY=$(cat <<EOF
           ## Description
 
-          Updates the pinned uv Python metadata to `${UV_REF}` after the
-          `${RELEASE}` python-build-standalone release. The workflow records the
+          Updates the pinned uv Python metadata to \`${UV_REF}\` after the
+          \`${RELEASE}\` python-build-standalone release. The workflow records the
           synced release in its configuration to avoid duplicate updates.
           EOF
           )
