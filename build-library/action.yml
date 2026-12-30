@@ -190,9 +190,9 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: |
         if [[ -f "${WORKING_DIRECTORY}/uv.lock" ]]; then
-          echo "USE_UV_LOCKFILE=true" >> ${GITHUB_OUTPUT}
+          echo "USE_UV_LOCKFILE=true" >> "${GITHUB_OUTPUT}"
         else
-          echo "USE_UV_LOCKFILE=false" >> ${GITHUB_OUTPUT}
+          echo "USE_UV_LOCKFILE=false" >> "${GITHUB_OUTPUT}"
         fi
 
     - name: "Suppress .python-version file for uv"
@@ -215,8 +215,8 @@ runs:
         PYTHON_PATH: ${{ steps.setup-python.outputs.python-path }}
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
       run: |
-        working_directory="$(cd "${WORKING_DIRECTORY}" && pwd)"
-        venv_directory="${working_directory}/.venv"
+        project_directory="$(cd "${WORKING_DIRECTORY}" && pwd)"
+        venv_directory="${project_directory}/.venv"
         "${PYTHON_PATH}" -m venv "${venv_directory}"
         if [[ "${RUNNER_OS}" == 'Windows' ]]; then
           echo "python-path=${venv_directory}/Scripts/python.exe" >> "${GITHUB_OUTPUT}"
@@ -231,7 +231,7 @@ runs:
         WORKING_DIRECTORY: ${{ inputs.working-directory }}
         PYTHON_PATH: ${{ steps.build-environment.outputs.python-path }}
       run: |
-        cd ${WORKING_DIRECTORY}
+        cd "${WORKING_DIRECTORY}" || exit 1
         uv sync --python "${PYTHON_PATH}" --frozen --no-default-groups
 
     # ------------------------------------------------------------------------
@@ -273,7 +273,7 @@ runs:
             echo "The library version is: $LIBRARY_VERSION";
         fi
 
-        if [[ v${LIBRARY_VERSION} == $TAG_REF ]]; then
+        if [[ v${LIBRARY_VERSION} == "$TAG_REF" ]]; then
           echo "Tag version matches metadata version. Proceeding with the build."
         else
           echo "Tag version does not match metadata version. Exiting with error."
