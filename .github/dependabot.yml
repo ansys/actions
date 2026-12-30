@@ -18,6 +18,14 @@ updates:
       - "dependencies:requirements"
     allow:
       - dependency-type: "all"
+    groups:
+      # Major updates are excluded so that breaking changes get their own PR
+      uv-dependencies:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
 
   - package-ecosystem: "github-actions"
     directories:
