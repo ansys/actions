@@ -86,7 +86,7 @@ pydantic==2.14.4
 pydantic-core==2.50.5
     # via pydantic
 pygithub==2.11.0
-pygments==2.21.0
+pygments==2.21.1
     # via rich
 pyjwt==2.15.1
     # via pygithub
