@@ -119,6 +119,57 @@ virtualenv = false
 
 [tool.uv.audit]
 malware-check = true
+# The reasons are the same as in .safety-ignore.yml.
+ignore = [
+    # filelock: safety requires filelock<4.0, and the fixes are in filelock 4.x.
+    # https://github.com/pyupio/safety/issues/925
+    # https://github.com/pyupio/safety/issues/932
+    "CVE-2026-112907",
+    "CVE-2026-112908",
+    "CVE-2026-112909",
+    "CVE-2026-112910",
+    "CVE-2026-112911",
+    "CVE-2026-112912",
+    "CVE-2026-112913",
+    "CVE-2026-112915",
+    "CVE-2026-112935",
+    "CVE-2026-112936",
+    "CVE-2026-112938",
+    "CVE-2026-112939",
+    "CVE-2026-112940",
+    "CVE-2026-144333",
+    "CVE-2026-144334",
+    "CVE-2026-144335",
+    "CVE-2026-144336",
+    "CVE-2026-144338",
+    "CVE-2026-144339",
+    "CVE-2026-144340",
+    "CVE-2026-144342",
+    "CVE-2026-144352",
+    "CVE-2026-144353",
+    "CVE-2026-144381",
+    "CVE-2026-144382",
+    "CVE-2026-144383",
+    "CVE-2026-144384",
+    "CVE-2026-144385",
+    "CVE-2026-144386",
+    "CVE-2026-144387",
+    "CVE-2026-144388",
+    "CVE-2026-144389",
+    "CVE-2026-144391",
+    "CVE-2026-144392",
+    "CVE-2026-144393",
+    "CVE-2026-144394",
+    "CVE-2026-144395",
+    "CVE-2026-144403",
+    "CVE-2026-144404",
+    "CVE-2026-144405",
+    # docutils: Python 3.12 needs Sphinx 9.1.1, which requires docutils<0.23.
+    "CVE-2026-144963",
+    "CVE-2026-144966",
+]
+# pillow: no fixed release is available. It is used only to build the documentation.
+ignore-until-fixed = ["CVE-2026-137940"]
 
 [tool.towncrier]
 package = "ansys.actions.core"
