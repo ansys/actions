@@ -48,7 +48,7 @@ doc-deploy-stable = [
     "packaging<=26.3",
 ]
 doc-style = [
-    "docutils<=0.23",
+    "docutils<=0.24",
     "tomlkit<=0.16",
 ]
 hk-autorelease = [
