@@ -35,26 +35,30 @@ These events start the CI/CD workflow:
 - You push a release tag, for example `v1.2.0`.
 
 All the events use the same jobs and the same job dependencies. A condition
-(`if:`) on each job selects the jobs that run for each event. In the diagrams,
-the jobs with a purple background run. The jobs with a grey background do not
-run.
+(`if:`) on each job selects the jobs that run for each event.
 
-The table shows the action that each job uses.
+The table shows the action that each job uses and the events that start each
+job. A check mark (✅) shows that the job runs for the event. A dash (—) shows
+that the job does not run.
 
-| Job                | Action                                              |
-|--------------------|-----------------------------------------------------|
-| Actions security   | `check-actions-security`                            |
-| Vulnerabilities    | `check-vulnerabilities`                             |
-| Code style         | `code-style`                                        |
-| Doc style          | `doc-style`                                         |
-| Smoke tests        | `build-wheelhouse`                                  |
-| Tests              | `tests-pytest` or a job for your project            |
-| Doc build          | `doc-build`                                         |
-| Update changelog   | `doc-deploy-changelog`                              |
-| Build library      | `build-library`                                     |
-| Doc deploy dev     | `doc-deploy-dev`                                    |
-| Release library    | `pypa/gh-action-pypi-publish` and `release-github`  |
-| Doc deploy stable  | `doc-deploy-stable`                                 |
+| Job               | Action                                             | Pull request | Merge to `main` | Release tag |
+|-------------------|----------------------------------------------------|:------------:|:---------------:|:-----------:|
+| Actions security  | `check-actions-security`                           | ✅           | ✅              | ✅          |
+| Vulnerabilities   | `check-vulnerabilities`                            | ✅           | ✅              | ✅          |
+| Code style        | `code-style`                                       | ✅           | ✅              | ✅          |
+| Smoke tests       | `build-wheelhouse`                                 | ✅           | ✅              | ✅          |
+| Tests             | `tests-pytest` or a job for your project           | ✅           | ✅              | ✅          |
+| Doc style         | `doc-style`                                        | ✅           | ✅              | ✅          |
+| Doc build         | `doc-build`                                        | ✅           | ✅              | ✅          |
+| Build library     | `build-library`                                    | ✅           | ✅              | ✅          |
+| Doc deploy dev    | `doc-deploy-dev`                                   | —            | ✅              | —           |
+| Update changelog  | `doc-deploy-changelog`                             | —            | —               | ✅          |
+| Release library   | `pypa/gh-action-pypi-publish` and `release-github` | —            | —               | ✅          |
+| Doc deploy stable | `doc-deploy-stable`                                | —            | —               | ✅          |
+
+The diagrams below show the same data. Each diagram shows the job
+dependencies for one event. The jobs with a purple background run. The jobs
+with a grey background do not run.
 
 #### When you push a commit to a pull request
 
