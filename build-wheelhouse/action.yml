@@ -1,4 +1,4 @@
-# Copyright (C) 2022 - 2026 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
+# Copyright (C) 2022 - 2027 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
 # SPDX-License-Identifier: MIT
 #
 #
@@ -402,8 +402,8 @@ runs:
         WHEELHOUSE_TARGET: ${{ steps.specific-target-requested.outputs.wheelhouse_target }}
         OPERATING_SYSTEM: ${{ inputs.operating-system }}
         PYTHON_VERSION: ${{ inputs.python-version }}
-        SYFT_VERSION: "1.51.1"
-        SYFT_GIT_SHA: "91a0032987d91b7411b52f6f5c185c5e7f775495"
+        SYFT_VERSION: "1.58.0"
+        SYFT_GIT_SHA: "0849d9ac0695f61ecbfa508ae7371db90d35ddea"
       shell: bash
       run: |
         if ! command -v syft > /dev/null; then

@@ -1,4 +1,4 @@
-# Copyright (C) 2022 - 2026 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
+# Copyright (C) 2022 - 2027 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
 # SPDX-License-Identifier: MIT
 #
 #
@@ -192,7 +192,7 @@ runs:
       shell: bash
       env:
         VALE_VERSION: ${{ inputs.vale-version }}
-        DEFAULT_VALE_VERSION: "3.31.0"
+        DEFAULT_VALE_VERSION: "3.33.1"
       run: |
         version="${VALE_VERSION:-${DEFAULT_VALE_VERSION}}"
         echo "VALE_VERSION=${version}" >> "${GITHUB_OUTPUT}"

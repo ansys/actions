@@ -1,4 +1,4 @@
-# Copyright (C) 2022 - 2026 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
+# Copyright (C) 2022 - 2027 Synopsys, Inc. and ANSYS, Inc. All rights reserved.
 # SPDX-License-Identifier: MIT
 #
 #
@@ -217,8 +217,8 @@ runs:
       if: ${{ inputs.needs-quarto == 'true' }}
       shell: bash
       env:
-        QUARTO_VERSION: "1.10.18"
-        QUARTO_DEB_SHA256: "4bdf5a17df300003beb2f8f0e4dfe568e2ca0ff91318220c8537d2655015c430"
+        QUARTO_VERSION: "1.11.10"
+        QUARTO_DEB_SHA256: "30b1e4bda36aa55571c29c8d325f427d632e3a26108a017832e6a72ffc7b9d37"
       run: | # zizmor: ignore[github-env]
         cd /tmp || exit 1
         curl -sSfL -o quarto-linux-amd64.deb \
