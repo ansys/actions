@@ -94,7 +94,7 @@ pynacl==1.6.2
     # via pygithub
 pyyaml==6.0.5
     # via bandit
-regex==2026.12.19
+regex==2026.12.23
     # via nltk
 requests==2.34.2
     # via pygithub
